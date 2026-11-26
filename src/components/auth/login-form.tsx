@@ -21,12 +21,12 @@ export function LoginForm({ action, children }: { action: string; children: Reac
     }
 
     return (
-        <form action={action} method="post" className="mt-7 space-y-4" onSubmit={submit}>
-            <fieldset className="contents">
+        <form action={action} method="post" className="mt-8" onSubmit={submit}>
+            <fieldset className="flex flex-col gap-5">
                 {children}
                 <button
                     type="submit"
-                    className="auth-cta !mt-6 disabled:cursor-wait disabled:opacity-80"
+                    className="auth-cta mt-2 disabled:cursor-wait disabled:opacity-80"
                     disabled={pending}
                     aria-busy={pending}
                 >
