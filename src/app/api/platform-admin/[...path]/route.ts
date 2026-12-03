@@ -15,7 +15,10 @@ async function forward(request: Request, context: { params: Promise<{ path: stri
             `/api/v1/admin/${path.map(encodeURIComponent).join('/')}`,
             {
                 method: request.method,
-                body: request.method === 'GET' ? undefined : JSON.stringify(await request.json()),
+                body:
+                    request.method === 'GET' || request.method === 'DELETE'
+                        ? undefined
+                        : JSON.stringify(await request.json()),
             },
         );
         return NextResponse.json({ data });
@@ -36,3 +39,5 @@ export const PUT = forward;
 
 export const GET = forward;
 export const DELETE = forward;
+
+export const POST = forward;
