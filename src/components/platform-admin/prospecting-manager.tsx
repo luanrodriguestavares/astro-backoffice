@@ -270,7 +270,7 @@ export function ProspectingManager() {
             {tab === 'contatos' && (
                 <section className="space-y-4">
                     <form
-                        className="rounded-lg border p-4 grid gap-3 sm:grid-cols-[2fr_2fr_1fr_auto] items-end"
+                        className="rounded-lg border p-4 grid gap-3 sm:grid-cols-[1.2fr_1.4fr_0.8fr_auto] items-end"
                         onSubmit={async (event) => {
                             event.preventDefault();
                             const ok = await mutate('/contacts', 'POST', {
@@ -290,7 +290,7 @@ export function ProspectingManager() {
                             Nome
                             <input
                                 required
-                                className="mt-1 w-full rounded-md border bg-transparent px-3 py-2 text-sm"
+                                className="mt-1 h-[38px] w-full rounded-md border bg-transparent px-3 py-2 text-sm"
                                 value={newContact.name}
                                 onChange={(event) =>
                                     setNewContact({ ...newContact, name: event.target.value })
@@ -301,7 +301,7 @@ export function ProspectingManager() {
                         <label className="text-xs font-medium">
                             Onde encontrar (link ou @)
                             <input
-                                className="mt-1 w-full rounded-md border bg-transparent px-3 py-2 text-sm"
+                                className="mt-1 h-[38px] w-full rounded-md border bg-transparent px-3 py-2 text-sm"
                                 value={newContact.handle}
                                 onChange={(event) =>
                                     setNewContact({ ...newContact, handle: event.target.value })
@@ -312,7 +312,7 @@ export function ProspectingManager() {
                         <label className="text-xs font-medium">
                             Canal
                             <select
-                                className="mt-1 w-full rounded-md border bg-transparent px-3 py-2 text-sm"
+                                className="mt-1 h-[38px] w-full rounded-md border bg-transparent px-3 py-2 text-sm"
                                 value={newContact.channel}
                                 onChange={(event) =>
                                     setNewContact({ ...newContact, channel: event.target.value })
@@ -325,7 +325,9 @@ export function ProspectingManager() {
                                 ))}
                             </select>
                         </label>
-                        <Button disabled={pending}>Adicionar</Button>
+                        <Button variant="primary" className="h-[38px]" disabled={pending}>
+                            Adicionar
+                        </Button>
                     </form>
 
                     <div className="space-y-3">
