@@ -28,6 +28,25 @@ const CHANNELS = [
     { value: 'other', label: 'Outro' },
 ];
 
+const stageBadgeClass: Record<Stage, string> = {
+    novo: 'bg-slate-500/10 text-slate-600',
+    conversando: 'bg-sky-500/10 text-sky-700',
+    demo: 'bg-indigo-500/10 text-indigo-700',
+    integrando: 'bg-amber-500/15 text-amber-700',
+    cliente: 'bg-emerald-500/15 text-emerald-700',
+    perdido: 'bg-rose-500/10 text-rose-700',
+};
+
+function StageBadge({ stage }: { stage: Stage }) {
+    return (
+        <span
+            className={`inline-flex min-h-6 items-center rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${stageBadgeClass[stage]}`}
+        >
+            {STAGES.find((item) => item.value === stage)?.label ?? stage}
+        </span>
+    );
+}
+
 interface Contact {
     id: string;
     publicId: string;
@@ -125,7 +144,13 @@ export function ProspectingManager() {
                 });
                 return false;
             }
-            await load();
+            const overview = await load();
+            if (overview !== null) {
+                setData(overview);
+                setSelectedTemplate(
+                    (current) => current ?? overview.templates[0] ?? null,
+                );
+            }
             router.refresh();
             return true;
         } finally {
@@ -171,22 +196,36 @@ export function ProspectingManager() {
             )}
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div className="rounded-lg border p-4">
-                    <p className="text-xs text-muted-foreground">Falar hoje</p>
-                    <p className="text-2xl font-semibold">{data.metrics.dueTodayCount}</p>
-                </div>
-                <div className="rounded-lg border p-4">
-                    <p className="text-xs text-muted-foreground">Conversando</p>
-                    <p className="text-2xl font-semibold">{data.metrics.byStage.conversando + data.metrics.byStage.demo}</p>
-                </div>
-                <div className="rounded-lg border p-4">
-                    <p className="text-xs text-muted-foreground">Integrando</p>
-                    <p className="text-2xl font-semibold">{data.metrics.byStage.integrando}</p>
-                </div>
-                <div className="rounded-lg border p-4">
-                    <p className="text-xs text-muted-foreground">Clientes</p>
-                    <p className="text-2xl font-semibold">{data.metrics.byStage.cliente}</p>
-                </div>
+                {[
+                    {
+                        label: 'Falar hoje',
+                        value: data.metrics.dueTodayCount,
+                        dot: 'bg-amber-500',
+                    },
+                    {
+                        label: 'Conversando',
+                        value: data.metrics.byStage.conversando + data.metrics.byStage.demo,
+                        dot: 'bg-sky-500',
+                    },
+                    {
+                        label: 'Integrando',
+                        value: data.metrics.byStage.integrando,
+                        dot: 'bg-violet-500',
+                    },
+                    {
+                        label: 'Clientes',
+                        value: data.metrics.byStage.cliente,
+                        dot: 'bg-emerald-500',
+                    },
+                ].map((card) => (
+                    <div key={card.label} className="rounded-xl border bg-surface/60 p-4">
+                        <div className="flex items-center gap-2">
+                            <span className={`size-1.5 rounded-full ${card.dot}`} />
+                            <p className="text-xs text-muted-foreground">{card.label}</p>
+                        </div>
+                        <p className="mt-1 text-2xl font-semibold tabular-nums">{card.value}</p>
+                    </div>
+                ))}
             </div>
 
             <div className="flex gap-2">
@@ -341,7 +380,7 @@ export function ProspectingManager() {
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div className="flex flex-wrap items-center gap-2">
                                         <span className="font-medium">{contact.name}</span>
-                                        <span className="inline-flex min-h-6 items-center rounded-full bg-muted px-2.5 py-1 text-[10px] font-semibold">{stageLabel(contact.stage)}</span>
+                                        <StageBadge stage={contact.stage} />
                                         {dueIds.has(contact.id) && (
                                             <span className="inline-flex min-h-6 items-center rounded-full bg-amber-500/15 px-2.5 py-1 text-[10px] font-semibold text-amber-700">
                                                 Falar hoje
