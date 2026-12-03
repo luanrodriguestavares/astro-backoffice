@@ -27,6 +27,7 @@ const navigation: AdminNavItem[] = [
     { label: 'Empresas', href: '/admin/organizations', icon: 'box' },
     { label: 'Usuários', href: '/admin/users', icon: 'users' },
     { label: 'Planos e limites', href: '/admin/plans', icon: 'card' },
+    { label: 'Prospecção', href: '/admin/prospecting', icon: 'search' },
     { label: 'Roadmap', href: '/admin/roadmap', icon: 'layout' },
     { label: 'Auditoria', href: '/admin/audit', icon: 'file' },
 ];
