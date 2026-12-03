@@ -68,7 +68,7 @@ export function AdminShell({ user, children }: { user: CurrentUser; children: Re
 
     return (
         <div
-            className={`admin-shell astro-shell min-h-screen lg:grid lg:grid-cols-[244px_1fr] ${dark ? 'dashboard-dark' : ''}`}
+            className={`admin-shell astro-shell min-h-screen lg:grid lg:grid-cols-[280px_1fr] ${dark ? 'dashboard-dark' : ''}`}
         >
             <AmbientBackground />
             {mobileOpen && (
@@ -79,7 +79,7 @@ export function AdminShell({ user, children }: { user: CurrentUser; children: Re
                 />
             )}
             <aside
-                className={`admin-sidebar fixed inset-y-0 left-0 z-40 flex w-[274px] flex-col border-r border-border/70 bg-surface/92 px-4 py-5 shadow-[18px_0_70px_rgba(30,27,60,.06)] backdrop-blur-3xl transition lg:sticky lg:top-0 lg:h-screen lg:w-auto ${
+                className={`astro-sidebar fixed inset-y-0 left-0 z-40 flex w-[280px] flex-col px-4 py-5 transition-[transform,padding] duration-200 ease-out max-lg:border-r max-lg:border-border max-lg:bg-surface/96 max-lg:shadow-[18px_0_50px_rgb(16_18_20_/_8%)] max-lg:backdrop-blur-md lg:sticky lg:top-0 lg:h-screen lg:w-auto ${
                     mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
                 }`}
             >
@@ -109,7 +109,7 @@ export function AdminShell({ user, children }: { user: CurrentUser; children: Re
                 </div>
 
                 <nav className="mt-6 flex-1 space-y-1" aria-label="Administração da plataforma">
-                    <p className="mb-2 px-3 text-[9px] font-semibold uppercase tracking-[.16em] text-muted">
+                    <p className="shell-nav-group mb-2 px-3 text-[10px] font-semibold uppercase tracking-[.1em] text-muted/80">
                         Operação Astro
                     </p>
                     {navigation.map((item) => {
@@ -144,35 +144,37 @@ export function AdminShell({ user, children }: { user: CurrentUser; children: Re
                         );
                     })}
                 </nav>
+
+                <div className="shell-sidebar-footer mt-3 border-t border-border/70 pt-3">
+                    <ProfileMenu
+                        user={user}
+                        contextLabel="Super admin"
+                        logoutAction="/api/auth/admin-logout"
+                        placement="sidebar"
+                    />
+                </div>
             </aside>
 
-            <div className="relative z-10 min-w-0">
-                <header className="admin-topbar sticky top-0 z-20 flex h-[72px] items-center gap-3 border-b border-border/45 bg-background/78 px-4 backdrop-blur-2xl sm:px-6 lg:px-9">
+            <div className="astro-shell-panel relative z-10 min-w-0 lg:h-screen lg:overflow-hidden lg:rounded-l-[24px]">
+                <AmbientBackground />
+                <header className="astro-topbar sticky top-0 z-20 flex h-16 items-center gap-3 bg-gradient-to-b from-background/95 via-background/75 to-transparent px-4 backdrop-blur-xl sm:px-6 lg:px-9">
                     <Button
                         aria-label="Abrir menu"
-                        className="grid size-10 place-items-center rounded-xl border border-border bg-surface text-muted lg:hidden"
+                        className="glass-panel-soft grid size-10 place-items-center rounded-xl text-muted lg:hidden"
                         onClick={() => setMobileOpen(true)}
                     >
                         <Icon name="menu" className="size-4" />
                     </Button>
-                    <div>
+                    <div className="brand-on-light">
                         <p className="text-[10px] font-semibold uppercase tracking-[.14em] text-brand-strong">
                             Console da plataforma
-                        </p>
-                        <p className="mt-0.5 hidden text-[11px] text-muted sm:block">
-                            Gestão interna e segura da operação Astro
                         </p>
                     </div>
                     <div className="ml-auto flex items-center gap-2">
                         <ThemeSwitch dark={dark} onToggle={toggleTheme} />
-                        <ProfileMenu
-                            user={user}
-                            contextLabel="Super admin"
-                            logoutAction="/api/auth/admin-logout"
-                        />
                     </div>
                 </header>
-                <main className="mx-auto w-full max-w-[1540px] px-4 pb-12 pt-6 sm:px-6 lg:px-10 lg:pt-8">
+                <main className="astro-shell-scroll relative mx-auto w-full max-w-[1540px] px-4 pb-12 pt-6 sm:px-6 lg:px-10 lg:pt-8">
                     {children}
                 </main>
             </div>
