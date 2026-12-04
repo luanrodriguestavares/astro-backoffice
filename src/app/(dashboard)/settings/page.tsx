@@ -1,6 +1,7 @@
 import { OrganizationForm } from '@/components/settings/organization-form';
 import { AppearancePreferences } from '@/components/settings/appearance-preferences';
 import { PlatformBillingManager } from '@/components/settings/platform-billing-manager';
+import { AiProviderSettings } from '@/components/settings/ai-provider-settings';
 import { PageHeader } from '@/components/ui/page-header';
 import { Icon } from '@/components/ui/icon';
 import { currentOrganization, currentUser } from '@/lib/auth/permissions';
@@ -88,6 +89,7 @@ export default async function SettingsPage({
                     </dl>
                 </aside>
                 <AppearancePreferences />
+                <AiProviderSettings canManage={canManageOrganization} />
             </div>
         </>
     );

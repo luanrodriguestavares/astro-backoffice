@@ -118,12 +118,12 @@ function Swatch({
             aria-label={label}
             title={label}
             onClick={onSelect}
-            className={`grid size-[26px] shrink-0 place-items-center rounded-full border transition ${
+            className={`product-swatch grid size-[26px] shrink-0 place-items-center rounded-full border transition ${
                 selected
                     ? 'border-transparent shadow-[0_0_0_2px_var(--control-bg),0_0_0_3.5px_color-mix(in_srgb,var(--brand)_55%,transparent)]'
                     : 'border-border hover:scale-105'
             }`}
-            style={{ background: color }}
+            style={{ background: color, '--swatch-bg': color } as CSSProperties}
         >
             {selected && (
                 <span className="text-white">

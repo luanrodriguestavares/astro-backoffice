@@ -129,14 +129,14 @@ export function PaymentGatewaySettings({
                                     className={`flex gap-3 rounded-2xl border p-4 ${
                                         present
                                             ? 'border-success/20 bg-success/5'
-                                            : 'border-warning/25 bg-[#fffaf0]'
+                                            : 'border-warning/25 bg-warning/10'
                                     }`}
                                 >
                                     <span
                                         className={`grid size-8 shrink-0 place-items-center rounded-full ${
                                             present
                                                 ? 'bg-success/12 text-success'
-                                                : 'bg-warning/15 text-[#8a6500]'
+                                                : 'bg-warning/15 text-warning'
                                         }`}
                                     >
                                         <Icon
@@ -334,7 +334,7 @@ function StatusBadge({
                 tone === 'ready'
                     ? 'bg-success/10 text-success'
                     : tone === 'pending'
-                      ? 'bg-warning/15 text-[#78590b]'
+                      ? 'bg-warning/15 text-warning'
                       : 'bg-surface-muted text-muted'
             }`}
         >

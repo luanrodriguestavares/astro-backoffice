@@ -1156,10 +1156,22 @@ html:not(.dashboard-dark) .dashboard-theme-switch-moon {
 :is(.dashboard-dark, .astro-sidebar, .admin-sidebar) .glass-popover {
     border-color: rgb(255 255 255 / 8%);
     background: #1b1c1c;
-    color: var(--foreground);
+    /* Cor fixa: escopos de editor podem redefinir --foreground e apagar o texto. */
+    color: #ececea;
     box-shadow:
         inset 0 1px 0 rgb(255 255 255 / 3%),
         0 22px 58px rgb(0 0 0 / 30%) !important;
+}
+
+/* Dentro do popover escuro, tokens de texto/borda podem vir do escopo claro do editor. */
+:is(.dashboard-dark, .astro-sidebar, .admin-sidebar) .glass-popover .text-muted {
+    color: #9b9f9d !important;
+}
+:is(.dashboard-dark, .astro-sidebar, .admin-sidebar) .glass-popover .border-border {
+    border-color: rgb(255 255 255 / 12%) !important;
+}
+:is(.dashboard-dark, .astro-sidebar, .admin-sidebar) .glass-popover *:hover {
+    background-color: rgb(255 255 255 / 6%) !important;
 }
 
 :is(.dashboard-dark, .astro-sidebar, .admin-sidebar) .organization-card {
@@ -1856,9 +1868,31 @@ html:not(.dashboard-dark) .dashboard-theme-switch-moon {
     .theme-modal
     button:not(.bg-brand):not(.bg-danger):not([data-variant='primary']):not(
         .custom-select-trigger
-    ) {
+    ):not(.product-swatch):not(.studio-swatch) {
     border-color: rgb(255 255 255 / 8%) !important;
     background: rgb(255 255 255 / 4%) !important;
+}
+
+/* Bolinhas de cor: o fundo é a própria cor escolhida inline, o tema escuro não pode apagar. */
+.dashboard-dark .ui-button.product-swatch,
+.dashboard-dark .product-swatch,
+.dashboard-dark .studio-swatch,
+.astro-dark-portals .theme-modal .ui-button.product-swatch,
+.astro-dark-portals .theme-modal .product-swatch,
+.astro-dark-portals .theme-modal .studio-swatch,
+.astro-dark-portals .product-swatch,
+.astro-dark-portals .studio-swatch {
+    background: var(--swatch-bg, transparent) !important;
+}
+.dashboard-dark .ui-button.product-swatch:hover,
+.dashboard-dark .product-swatch:hover,
+.dashboard-dark .studio-swatch:hover,
+.astro-dark-portals .theme-modal .ui-button.product-swatch:hover,
+.astro-dark-portals .theme-modal .product-swatch:hover,
+.astro-dark-portals .theme-modal .studio-swatch:hover,
+.astro-dark-portals .product-swatch:hover,
+.astro-dark-portals .studio-swatch:hover {
+    background: var(--swatch-bg, transparent) !important;
 }
 
 .astro-dark-portals

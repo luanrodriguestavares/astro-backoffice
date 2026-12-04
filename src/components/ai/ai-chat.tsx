@@ -139,8 +139,7 @@ export function AiChat<Result>({
 
     const activeTask = taskForRequest?.(draft) ?? task;
     const cost = status && status !== 'error' ? (status.costs[activeTask] ?? 0) : 0;
-    const remaining =
-        status && status !== 'error' ? (status.credits?.remaining ?? null) : null;
+    const remaining = status && status !== 'error' ? (status.credits?.remaining ?? null) : null;
     const outOfCredits = remaining !== null && remaining < cost;
     const enabled = status !== null && status !== 'error' && status.enabled;
 
@@ -189,10 +188,7 @@ export function AiChat<Result>({
                 conversation,
             );
             const reply = { ...generated, task: generated.task ?? requestedTask };
-            setMessages((current) => [
-                ...current,
-                { id: reply.id, role: 'assistant', reply },
-            ]);
+            setMessages((current) => [...current, { id: reply.id, role: 'assistant', reply }]);
             setStatus((current) =>
                 current !== null && current !== 'error' && current.credits !== null
                     ? { ...current, credits: { ...current.credits, remaining: reply.remaining } }
@@ -221,7 +217,10 @@ export function AiChat<Result>({
 
     return (
         <div className="ai-chat flex h-full min-h-0 flex-col">
-            <div ref={scroller} className={`ai-scroller min-h-0 flex-1 overflow-y-auto ${compact ? 'px-5 py-5' : 'px-6 py-6'}`}>
+            <div
+                ref={scroller}
+                className={`ai-scroller min-h-0 flex-1 overflow-y-auto ${compact ? 'px-5 py-5' : 'px-6 py-6'}`}
+            >
                 <div className="mx-auto flex max-w-[760px] flex-col gap-5">
                     {messages.length === 0 && (
                         <Welcome
@@ -351,13 +350,17 @@ export function AiChat<Result>({
                                 </button>
                             )}
                             {!compact && (
-                                <span className="truncate">Enter envia · Shift+Enter quebra linha</span>
+                                <span className="truncate">
+                                    Enter envia · Shift+Enter quebra linha
+                                </span>
                             )}
                         </span>
                         {(remaining !== null || cost > 0) && (
                             <span
                                 className={`ai-credits inline-flex h-6 items-center gap-1 rounded-full px-2 ${outOfCredits ? 'font-semibold text-danger' : ''}`}
-                                title={cost > 0 ? `${String(cost)} créditos por geração` : undefined}
+                                title={
+                                    cost > 0 ? `${String(cost)} créditos por geração` : undefined
+                                }
                             >
                                 <Icon name="coins" className="size-3" />
                                 {outOfCredits
@@ -374,13 +377,7 @@ export function AiChat<Result>({
     );
 }
 
-function AssistantRow({
-    children,
-    compact,
-}: {
-    children: ReactNode;
-    compact: boolean;
-}) {
+function AssistantRow({ children, compact }: { children: ReactNode; compact: boolean }) {
     return (
         <div className={`ai-fade-in flex items-start ${compact ? 'gap-2.5' : 'gap-3'}`}>
             <AsterAvatar size={compact ? 30 : 34} className="-ml-1 mt-1" />
@@ -410,10 +407,7 @@ function Welcome({
         <div
             className={`ai-fade-in flex flex-col ${compact ? 'items-start pt-1 text-left' : 'items-center pt-6 text-center'}`}
         >
-            <AsterAvatar
-                size={compact ? 104 : 112}
-                className="ai-aster-float -mb-1"
-            />
+            <AsterAvatar size={compact ? 104 : 112} className="ai-aster-float -mb-1" />
             <p className="mt-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
                 {ASTER_NAME} · assistente do Astro
             </p>
@@ -434,7 +428,13 @@ function Welcome({
             )}
             {status !== null && status !== 'error' && !status.enabled && (
                 <p className="mt-4 rounded-xl bg-surface-muted px-3 py-2 text-[12px] text-muted">
-                    A IA ainda não está ligada nesta conta.
+                    A IA ainda não está ligada nesta conta.{' '}
+                    <a
+                        href="/settings#aster-byok"
+                        className="font-semibold text-brand underline underline-offset-2"
+                    >
+                        Configurar minha chave
+                    </a>
                 </p>
             )}
             {compact && (
@@ -499,7 +499,9 @@ export async function aiRequest<T>(path: string, body: unknown): Promise<T> {
     };
     if (response.ok && payload.data !== undefined) return payload.data;
     if (response.status === 429 && payload.code === 'PLAN_LIMIT_EXCEEDED')
-        throw new Error('Os créditos de IA do mês acabaram. Eles renovam no próximo ciclo do plano.');
+        throw new Error(
+            'Os créditos de IA do mês acabaram. Eles renovam no próximo ciclo do plano.',
+        );
     if (response.status === 429)
         throw new Error('Muitos pedidos seguidos. Espere um minuto e tente de novo.');
     throw new Error(payload.detail ?? 'A IA não respondeu. Tente de novo em instantes.');
@@ -654,7 +656,9 @@ function readConversation<Result>(key: string): Message<Result>[] {
 /** Salva só perguntas e respostas (erros não), limitado às últimas mensagens. */
 function writeConversation<Result>(key: string, messages: Message<Result>[]) {
     try {
-        const kept = messages.filter((message) => message.role !== 'error').slice(-conversationLimit);
+        const kept = messages
+            .filter((message) => message.role !== 'error')
+            .slice(-conversationLimit);
         if (kept.length === 0) window.localStorage.removeItem(`astro-ai-chat:${key}`);
         else window.localStorage.setItem(`astro-ai-chat:${key}`, JSON.stringify(kept));
     } catch {

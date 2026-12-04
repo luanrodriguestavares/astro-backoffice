@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 
 import {
     CheckoutCardPayment,
@@ -164,11 +164,12 @@ export function CheckoutAppearanceStudio({
                                         className="studio-swatch grid size-9 place-items-center rounded-full"
                                         style={{
                                             background: item.value,
+                                            '--swatch-bg': item.value,
                                             outline: selected
                                                 ? `2px solid ${item.value}`
                                                 : undefined,
                                             outlineOffset: 2,
-                                        }}
+                                        } as CSSProperties}
                                     >
                                         {selected && (
                                             <Icon name="check" className="size-4 text-white" />
