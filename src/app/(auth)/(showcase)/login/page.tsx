@@ -3,9 +3,11 @@ import { cookies } from 'next/headers';
 import Link from 'next/link';
 
 import { AuthToast } from '@/components/auth/auth-toast';
+import { GoogleLoginButton } from '@/components/auth/google-login-button';
 import { LoginForm } from '@/components/auth/login-form';
 import { PasswordInput } from '@/components/auth/password-input';
 import { Icon, type IconName } from '@/components/ui/icon';
+import { GOOGLE_OAUTH_CLIENT_ID } from '@/lib/auth/google';
 import { LOGIN_EMAIL_COOKIE } from '@/lib/auth/session';
 
 export const metadata: Metadata = { title: 'Entrar' };
@@ -31,6 +33,14 @@ export default async function LoginPage({
             <p className="mt-1.5 text-[14px] leading-5 text-[#6a6e73]">
                 Entre para continuar cuidando da sua operação no Astro.
             </p>
+            <div className="mt-7">
+                <GoogleLoginButton clientId={GOOGLE_OAUTH_CLIENT_ID} invitationToken={invite} />
+            </div>
+            <div className="my-5 flex items-center gap-3 text-[10px] font-semibold uppercase tracking-[.12em] text-[#9a9ea3]">
+                <span className="h-px flex-1 bg-[#e6e8eb]" />
+                ou use seu e-mail
+                <span className="h-px flex-1 bg-[#e6e8eb]" />
+            </div>
             <LoginForm action={`/api/auth/login${inviteQuery}`}>
                 {invite && <input type="hidden" name="invitationToken" value={invite} />}
                 <Field label="E-mail" icon="mail">
