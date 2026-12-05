@@ -280,7 +280,13 @@ export function GatewayEditModal({
                     </Button>
                 </div>
                 <div className="mt-7 grid gap-4 sm:grid-cols-2">
-                    <Field name="name" label="Nome" defaultValue={connection.name} />
+                    <Field
+                        name="name"
+                        label="Nome"
+                        defaultValue={
+                            connection.provider === 'mock' ? 'AstroTest' : connection.name
+                        }
+                    />
                     <label className="text-[13px] font-semibold">
                         Ambiente
                         <div className="mt-2">
@@ -456,13 +462,15 @@ function Secret({ label, value }: { label: string; value: string }) {
 }
 
 function providerName(provider: string) {
-    return provider === 'mercado_pago'
-        ? 'Mercado Pago'
-        : provider === 'abacate_pay'
-          ? 'AbacatePay'
-          : provider === 'paypal'
-            ? 'PayPal'
-            : provider[0]?.toUpperCase() + provider.slice(1);
+    return provider === 'mock'
+        ? 'AstroTest'
+        : provider === 'mercado_pago'
+          ? 'Mercado Pago'
+          : provider === 'abacate_pay'
+            ? 'AbacatePay'
+            : provider === 'paypal'
+              ? 'PayPal'
+              : provider[0]?.toUpperCase() + provider.slice(1);
 }
 
 function payload(provider: GatewayConnection['provider'], form: FormData) {

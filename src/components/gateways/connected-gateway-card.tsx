@@ -84,7 +84,9 @@ export function ConnectedGatewayCard({
                         <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
                                 <h3 className="truncate text-[13px] font-semibold">
-                                    {connection.name || presentation.name}
+                                    {connection.provider === 'mock'
+                                        ? presentation.name
+                                        : connection.name || presentation.name}
                                 </h3>
                                 {connection.publicConfiguration.default === true && (
                                     <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[9px] font-semibold text-brand-strong">
@@ -236,10 +238,10 @@ export function providerPresentation(value: GatewayConnection['provider']) {
             methods: 'Carteira PayPal, cartão e assinaturas',
         },
         mock: {
-            name: 'Ambiente de testes',
-            initials: 'M',
-            color: 'bg-[#565656]',
-            logo: '/gateways/astro-mock.png',
+            name: 'AstroTest',
+            initials: 'A',
+            color: 'bg-[#141414]',
+            logo: '/astro-mark.svg',
             logoFill: true,
             methods: 'Simulações e sandbox',
         },

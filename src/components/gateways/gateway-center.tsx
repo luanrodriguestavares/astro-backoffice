@@ -220,7 +220,7 @@ function EmptyState({ text }: { text: string }) {
 
 function providerName(provider: GatewayConnection['provider']) {
     return {
-        mock: 'Ambiente de testes',
+        mock: 'AstroTest',
         stripe: 'Stripe',
         mercado_pago: 'Mercado Pago',
         abacate_pay: 'AbacatePay',

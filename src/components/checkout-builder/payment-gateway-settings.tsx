@@ -350,6 +350,6 @@ function providerLabel(provider: GatewayConnection['provider']) {
         abacate_pay: 'AbacatePay',
         asaas: 'Asaas',
         paypal: 'PayPal',
-        mock: 'Mock',
+        mock: 'AstroTest',
     }[provider];
 }

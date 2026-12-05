@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { CustomSelect } from '@/components/ui/custom-select';
 import { Icon } from '@/components/ui/icon';
 
 type Provider = 'gemini' | 'openai' | 'openrouter' | 'groq' | 'custom';
@@ -16,6 +17,9 @@ interface Settings {
     lastTestedAt: string | null;
     lastTestSucceeded: boolean | null;
 }
+
+const fieldClass =
+    'mt-2 h-11 w-full rounded-xl border border-[#e2e2e2] bg-white/70 px-3.5 font-normal outline-none transition placeholder:text-[#a9a9a9] focus:border-brand/70 focus:bg-white focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--brand)_16%,transparent)] disabled:bg-white/35 disabled:text-muted dark:border-white/10 dark:bg-white/[.035] dark:focus:bg-white/[.055]';
 
 const presets: Record<Provider, { label: string; model: string; baseUrl?: string }> = {
     gemini: { label: 'Google Gemini', model: 'gemini-2.5-flash' },
@@ -133,37 +137,45 @@ export function AiProviderSettings({ canManage }: { canManage: boolean }) {
                         </p>
                     </div>
                 </div>
-                <label className="flex items-center gap-2 text-[12px] font-semibold">
-                    <input
-                        type="checkbox"
-                        checked={enabled}
-                        disabled={!canManage}
-                        onChange={(event) => setEnabled(event.target.checked)}
-                    />
+                <button
+                    type="button"
+                    role="switch"
+                    aria-checked={enabled}
+                    disabled={!canManage}
+                    onClick={() => setEnabled((current) => !current)}
+                    className="inline-flex items-center gap-2 text-[12px] font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                    <span
+                        className={`relative h-5 w-9 shrink-0 rounded-full border transition ${enabled ? 'border-transparent bg-brand' : 'border-border bg-surface-muted'}`}
+                    >
+                        <span
+                            className={`absolute top-1/2 size-3.5 -translate-y-1/2 rounded-full shadow-sm transition-all ${enabled ? 'left-[18px] bg-brand-contrast' : 'left-0.5 bg-[var(--control-bg)]'}`}
+                        />
+                    </span>
                     Aster ativo
-                </label>
+                </button>
             </div>
 
             <div className="mt-6 grid gap-4 md:grid-cols-2">
-                <label className="text-[12px] font-semibold">
+                <label className="text-[13px] font-semibold">
                     Provedor
-                    <select
-                        className="ui-control mt-2 w-full"
-                        value={provider}
-                        disabled={!canManage}
-                        onChange={(event) => changeProvider(event.target.value as Provider)}
-                    >
-                        {Object.entries(presets).map(([value, option]) => (
-                            <option key={value} value={value}>
-                                {option.label}
-                            </option>
-                        ))}
-                    </select>
+                    <div className="mt-2">
+                        <CustomSelect
+                            name="provider"
+                            value={provider}
+                            disabled={!canManage}
+                            options={Object.entries(presets).map(([value, option]) => ({
+                                value,
+                                label: option.label,
+                            }))}
+                            onValueChange={(value) => changeProvider(value as Provider)}
+                        />
+                    </div>
                 </label>
-                <label className="text-[12px] font-semibold">
+                <label className="text-[13px] font-semibold">
                     Modelo
                     <input
-                        className="ui-control mt-2 w-full"
+                        className={fieldClass}
                         value={model}
                         disabled={!canManage}
                         onChange={(event) => setModel(event.target.value)}
@@ -171,10 +183,10 @@ export function AiProviderSettings({ canManage }: { canManage: boolean }) {
                     />
                 </label>
                 {provider === 'custom' && (
-                    <label className="text-[12px] font-semibold md:col-span-2">
+                    <label className="text-[13px] font-semibold md:col-span-2">
                         Endpoint compatível com OpenAI
                         <input
-                            className="ui-control mt-2 w-full"
+                            className={fieldClass}
                             value={baseUrl}
                             disabled={!canManage}
                             onChange={(event) => setBaseUrl(event.target.value)}
@@ -182,12 +194,12 @@ export function AiProviderSettings({ canManage }: { canManage: boolean }) {
                         />
                     </label>
                 )}
-                <label className="text-[12px] font-semibold md:col-span-2">
+                <label className="text-[13px] font-semibold md:col-span-2">
                     Chave da API
                     <input
                         type="password"
                         autoComplete="off"
-                        className="ui-control mt-2 w-full font-mono"
+                        className={`${fieldClass} font-mono`}
                         value={apiKey}
                         disabled={!canManage}
                         onChange={(event) => setApiKey(event.target.value)}
