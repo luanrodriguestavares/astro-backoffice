@@ -762,6 +762,8 @@ export interface Checkout {
     version: number;
     createdAt: string;
     updatedAt: string;
+    /** Ambiente da versão publicada; `sandbox` = vendas simuladas, nada é cobrado. */
+    publishedEnvironment?: CheckoutEnvironment | null;
     products?: CheckoutProductPrice[];
 }
 

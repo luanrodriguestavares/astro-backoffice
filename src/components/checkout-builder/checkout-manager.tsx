@@ -83,6 +83,10 @@ export function CheckoutManager({
     const [deleting, setDeleting] = useState(false);
     const [missingProductAlert, setMissingProductAlert] = useState(false);
     const [query, setQuery] = useState(initialQuery);
+    const testCheckouts = checkouts.filter(
+        (checkout) =>
+            checkout.status === 'published' && checkout.publishedEnvironment === 'sandbox',
+    );
     const filteredCheckouts = useMemo(() => {
         const term = normalize(query.trim());
         if (!term) return checkouts;
@@ -318,6 +322,24 @@ export function CheckoutManager({
                     )}
                 </div>
             </div>
+
+            {testCheckouts.length > 0 && (
+                <section
+                    role="status"
+                    className="flex items-start gap-3 rounded-[22px] border border-amber-200/80 bg-amber-50/80 px-4 py-3.5 text-[12.5px] leading-5 text-amber-900"
+                >
+                    <Icon name="alert" className="mt-0.5 size-4 shrink-0 text-amber-600" />
+                    <p>
+                        <strong className="font-semibold">
+                            {testCheckouts.length === 1
+                                ? `“${testCheckouts[0]!.name}” está no ar em ambiente de teste.`
+                                : `${testCheckouts.length} checkouts estão no ar em ambiente de teste.`}
+                        </strong>{' '}
+                        As vendas são simuladas e nada é cobrado do comprador. Quando terminar os
+                        testes, abra o checkout, mude o ambiente para Produção e publique de novo.
+                    </p>
+                </section>
+            )}
 
             {filteredCheckouts.length === 0 ? (
                 <section className="glass-panel rounded-[28px] px-5 py-14 text-center">
@@ -859,6 +881,7 @@ function CheckoutCard({
     const previewUrl = `/checkouts/${checkout.id}/thumbnail?saved=${encodeURIComponent(checkout.updatedAt)}`;
     const [previewLoaded, setPreviewLoaded] = useState(false);
     const publicUrl = checkoutPublicUrl(checkout.slug);
+    const inTest = checkout.status === 'published' && checkout.publishedEnvironment === 'sandbox';
     return (
         <article
             id={`checkout-${checkout.id}`}
@@ -905,9 +928,18 @@ function CheckoutCard({
                     )}
                 </div>
                 <span
-                    className={`checkout-list-status inline-flex h-6 shrink-0 items-center justify-center rounded-full border px-2.5 text-[10px] font-semibold leading-none ${checkout.status === 'published' ? 'border-emerald-100 bg-[#e8f7f1] text-success' : 'border-[#dedce9] bg-white/55 text-muted'}`}
+                    title={
+                        inTest
+                            ? 'Publicado em ambiente de teste: as vendas são simuladas.'
+                            : undefined
+                    }
+                    className={`checkout-list-status inline-flex h-6 shrink-0 items-center justify-center rounded-full border px-2.5 text-[10px] font-semibold leading-none ${inTest ? 'border-amber-200 bg-amber-50 text-amber-700' : checkout.status === 'published' ? 'border-emerald-100 bg-[#e8f7f1] text-success' : 'border-[#dedce9] bg-white/55 text-muted'}`}
                 >
-                    {checkout.status === 'published' ? 'Publicado' : 'Rascunho'}
+                    {inTest
+                        ? 'Em teste'
+                        : checkout.status === 'published'
+                          ? 'Publicado'
+                          : 'Rascunho'}
                 </span>
             </div>
 
