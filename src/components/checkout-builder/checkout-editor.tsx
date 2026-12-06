@@ -34,6 +34,7 @@ import {
 import {
     CheckoutBuilderMediaContext,
     CheckoutBuilderPreviewContext,
+    CheckoutBuilderCatalogContext,
     CheckoutBuilderProductsContext,
     checkoutBuilderConfig,
     checkoutOnlyComponents,
@@ -81,6 +82,7 @@ import {
 import { checkoutPublicUrl } from '@/lib/checkout/public-url';
 import { flowGatewayIds } from '@/lib/orchestration/flow';
 import type {
+    CheckoutProductPrice,
     Checkout,
     CheckoutDocument,
     CheckoutDraft,
@@ -2152,9 +2154,12 @@ export function CheckoutEditor({
     canManageGateways,
     initialTab,
     initialPaymentSettingsOpen = false,
+    catalogPrices = [],
 }: {
     checkout: Checkout;
     draft: CheckoutDraft;
+    /** Preços do catálogo na moeda do checkout (ofertas de outros produtos). */
+    catalogPrices?: CheckoutProductPrice[];
     gatewayConnections: GatewayConnection[];
     mediaFiles: MediaFile[];
     mediaApiUrl: string;
@@ -3553,94 +3558,96 @@ export function CheckoutEditor({
                         value={{ files: mediaFiles, apiUrl: mediaApiUrl }}
                     >
                         <CheckoutBuilderProductsContext.Provider value={checkout.products ?? []}>
-                            <CheckoutBuilderPreviewContext.Provider value={previewContext}>
-                                {activePage !== null && (
-                                    <Puck
-                                        key={editorGeneration}
-                                        config={checkoutBuilderConfig}
-                                        metadata={builderMetadata}
-                                        data={editorData}
-                                        height="100%"
-                                        overrides={{
-                                            fieldTypes: { select: CheckoutSelectField },
-                                            drawer: CheckoutDrawer,
-                                            drawerItem: CheckoutDrawerItem,
-                                            fields: CheckoutFieldsPanel,
-                                            preview: CheckoutPreviewFrame,
-                                            iframe: CheckoutEditorFrame,
-                                        }}
-                                        plugins={checkoutEditorPlugins}
-                                        ui={checkoutEditorUi}
-                                        viewports={checkoutEditorViewports}
-                                        iframe={checkoutEditorIframe}
-                                        onChange={(data) => {
-                                            current.current = data as BuilderData;
-                                            setPublicationError(null);
-                                            if (previewScreen === CHECKOUT_PAGE_ID) {
-                                                setBuilderContent(data.content);
-                                                setEnabledMethods(
-                                                    enabledPaymentMethods(data.content),
-                                                );
-                                                setPresentComponents(
-                                                    presentRequiredComponents(data.content),
-                                                );
-                                            }
-                                            setState('changed');
-                                        }}
-                                        onPublish={publish}
-                                        // Sem cabeçalho: o dock escuro fica em cima e os controles
-                                        // da página vão para o dock branco de baixo.
-                                        renderHeader={renderPageToolbar}
-                                        renderHeaderActions={renderPageHeaderActions}
-                                    />
-                                )}
-                                {tab === 'funnel' && (
-                                    <section
-                                        className="ce-board"
-                                        aria-label="Funil do checkout"
-                                        data-tour="builder-funnel"
-                                        data-fullscreen={funnelFullscreen || undefined}
-                                    >
-                                        <div className="ce-funnel-workspace">
-                                            <div
-                                                className="ce-funnel-library-shell"
-                                                data-tour="builder-funnel-library"
-                                                data-open={funnelLibraryOpen || undefined}
-                                                aria-hidden={!funnelLibraryOpen}
-                                                inert={!funnelLibraryOpen}
-                                            >
-                                                <FunnelPageLibrary onAdd={addFunnelPage} />
+                            <CheckoutBuilderCatalogContext.Provider value={catalogPrices}>
+                                <CheckoutBuilderPreviewContext.Provider value={previewContext}>
+                                    {activePage !== null && (
+                                        <Puck
+                                            key={editorGeneration}
+                                            config={checkoutBuilderConfig}
+                                            metadata={builderMetadata}
+                                            data={editorData}
+                                            height="100%"
+                                            overrides={{
+                                                fieldTypes: { select: CheckoutSelectField },
+                                                drawer: CheckoutDrawer,
+                                                drawerItem: CheckoutDrawerItem,
+                                                fields: CheckoutFieldsPanel,
+                                                preview: CheckoutPreviewFrame,
+                                                iframe: CheckoutEditorFrame,
+                                            }}
+                                            plugins={checkoutEditorPlugins}
+                                            ui={checkoutEditorUi}
+                                            viewports={checkoutEditorViewports}
+                                            iframe={checkoutEditorIframe}
+                                            onChange={(data) => {
+                                                current.current = data as BuilderData;
+                                                setPublicationError(null);
+                                                if (previewScreen === CHECKOUT_PAGE_ID) {
+                                                    setBuilderContent(data.content);
+                                                    setEnabledMethods(
+                                                        enabledPaymentMethods(data.content),
+                                                    );
+                                                    setPresentComponents(
+                                                        presentRequiredComponents(data.content),
+                                                    );
+                                                }
+                                                setState('changed');
+                                            }}
+                                            onPublish={publish}
+                                            // Sem cabeçalho: o dock escuro fica em cima e os controles
+                                            // da página vão para o dock branco de baixo.
+                                            renderHeader={renderPageToolbar}
+                                            renderHeaderActions={renderPageHeaderActions}
+                                        />
+                                    )}
+                                    {tab === 'funnel' && (
+                                        <section
+                                            className="ce-board"
+                                            aria-label="Funil do checkout"
+                                            data-tour="builder-funnel"
+                                            data-fullscreen={funnelFullscreen || undefined}
+                                        >
+                                            <div className="ce-funnel-workspace">
+                                                <div
+                                                    className="ce-funnel-library-shell"
+                                                    data-tour="builder-funnel-library"
+                                                    data-open={funnelLibraryOpen || undefined}
+                                                    aria-hidden={!funnelLibraryOpen}
+                                                    inert={!funnelLibraryOpen}
+                                                >
+                                                    <FunnelPageLibrary onAdd={addFunnelPage} />
+                                                </div>
+                                                <CheckoutFunnelCanvas
+                                                    key={`${funnelStartPage}:${funnelCanvasPages.map((page) => page.id).join('|')}`}
+                                                    pages={funnelCanvasPages}
+                                                    startPageId={funnelStartPage}
+                                                    positions={funnelPositions}
+                                                    onEdit={(pageId) => openTab(`page:${pageId}`)}
+                                                    onRemove={removeFunnelPage}
+                                                    onRename={(pageId, name) =>
+                                                        updateFunnelPage(pageId, { name })
+                                                    }
+                                                    onStart={setStartPage}
+                                                    onSetTriggerTarget={setFunnelPageTriggerTarget}
+                                                    onPosition={updateFunnelPosition}
+                                                    onAdd={addFunnelPage}
+                                                    fullscreen={funnelFullscreen}
+                                                    onToggleFullscreen={toggleFunnelFullscreen}
+                                                    payment={paymentSummary}
+                                                    libraryOpen={funnelLibraryOpen}
+                                                    onToggleLibrary={() =>
+                                                        setFunnelLibraryOpen((open) => !open)
+                                                    }
+                                                    canUndo={funnelHistoryAvailability.undo > 0}
+                                                    canRedo={funnelHistoryAvailability.redo > 0}
+                                                    onUndo={undoFunnel}
+                                                    onRedo={redoFunnel}
+                                                />
                                             </div>
-                                            <CheckoutFunnelCanvas
-                                                key={`${funnelStartPage}:${funnelCanvasPages.map((page) => page.id).join('|')}`}
-                                                pages={funnelCanvasPages}
-                                                startPageId={funnelStartPage}
-                                                positions={funnelPositions}
-                                                onEdit={(pageId) => openTab(`page:${pageId}`)}
-                                                onRemove={removeFunnelPage}
-                                                onRename={(pageId, name) =>
-                                                    updateFunnelPage(pageId, { name })
-                                                }
-                                                onStart={setStartPage}
-                                                onSetTriggerTarget={setFunnelPageTriggerTarget}
-                                                onPosition={updateFunnelPosition}
-                                                onAdd={addFunnelPage}
-                                                fullscreen={funnelFullscreen}
-                                                onToggleFullscreen={toggleFunnelFullscreen}
-                                                payment={paymentSummary}
-                                                libraryOpen={funnelLibraryOpen}
-                                                onToggleLibrary={() =>
-                                                    setFunnelLibraryOpen((open) => !open)
-                                                }
-                                                canUndo={funnelHistoryAvailability.undo > 0}
-                                                canRedo={funnelHistoryAvailability.redo > 0}
-                                                onUndo={undoFunnel}
-                                                onRedo={redoFunnel}
-                                            />
-                                        </div>
-                                    </section>
-                                )}
-                            </CheckoutBuilderPreviewContext.Provider>
+                                        </section>
+                                    )}
+                                </CheckoutBuilderPreviewContext.Provider>
+                            </CheckoutBuilderCatalogContext.Provider>
                         </CheckoutBuilderProductsContext.Provider>
                     </CheckoutBuilderMediaContext.Provider>
                 </EditorChromeContext.Provider>

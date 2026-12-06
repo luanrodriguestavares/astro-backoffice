@@ -86,6 +86,19 @@ export const CheckoutBuilderStaticContext = createContext(false);
 
 /** Produtos e preços deste checkout, para vincular blocos (ex.: planos) a preços reais. */
 export const CheckoutBuilderProductsContext = createContext<CheckoutProductPrice[]>([]);
+/**
+ * Preços ativos do catálogo na moeda do checkout, para a oferta (order bump) poder ser de outro
+ * produto. O preço escolhido entra nos itens do checkout ao publicar.
+ */
+export const CheckoutBuilderCatalogContext = createContext<CheckoutProductPrice[]>([]);
+
+/** Preços do checkout primeiro e, depois, os do catálogo que ainda não estão nele. */
+function useOfferablePrices(): CheckoutProductPrice[] {
+    const products = useContext(CheckoutBuilderProductsContext);
+    const catalog = useContext(CheckoutBuilderCatalogContext);
+    const known = new Set(products.map((item) => item.priceId));
+    return [...products, ...catalog.filter((item) => !known.has(item.priceId))];
+}
 
 /** Id da página do funil em edição ("checkout", "pix", "success", uma página de conteúdo…). */
 export type CheckoutPreviewScreen = string;
@@ -918,10 +931,11 @@ const bumpPriceField = {
             value={value ?? ''}
             onChange={onChange}
             label="Produto oferecido"
-            emptyLabel="Escolha um preço do checkout"
+            emptyLabel="Escolha um produto do catálogo"
+            source="catalog"
             help={{
-                empty: 'Vincule o produto do bump ao checkout (aba Produtos) para poder oferecê-lo.',
-                filled: 'Ao marcar a oferta, este preço entra no carrinho junto do produto principal. Sem preço vinculado, o bloco não aparece para o comprador.',
+                empty: 'Cadastre outro produto no Catálogo para oferecê-lo aqui.',
+                filled: 'Ao marcar a oferta, este preço entra no carrinho junto do produto principal. Ele passa a fazer parte do checkout quando você publicar. Sem preço vinculado, o bloco não aparece para o comprador.',
             }}
         />
     ),
@@ -933,6 +947,7 @@ function PriceLinkField({
     onChange,
     label = 'Preço vinculado',
     emptyLabel = 'Nenhum (só exibição)',
+    source = 'checkout',
     help = {
         empty: 'Adicione preços ao checkout para tornar os planos selecionáveis.',
         filled: 'Com um preço vinculado, o comprador escolhe o plano e o carrinho é atualizado.',
@@ -942,9 +957,13 @@ function PriceLinkField({
     onChange(value: string): void;
     label?: string;
     emptyLabel?: string;
+    /** `catalog`: também oferece preços de outros produtos (order bump). */
+    source?: 'checkout' | 'catalog';
     help?: { empty: string; filled: string };
 }) {
-    const products = useContext(CheckoutBuilderProductsContext);
+    const checkoutPrices = useContext(CheckoutBuilderProductsContext);
+    const offerable = useOfferablePrices();
+    const products = source === 'catalog' ? offerable : checkoutPrices;
     return (
         <FieldLabel label={label}>
             <div className="grid gap-1.5">
@@ -6011,13 +6030,13 @@ function OrderBumpPreview({
     originalPrice,
     imageUrl,
 }: BuilderProps['order_bump']) {
-    const products = useContext(CheckoutBuilderProductsContext);
+    const products = useOfferablePrices();
     const product = products.find((item) => item.priceId === priceId);
     const [selected, setSelected] = useState(false);
     // O checkout só mostra o bump com um preço adicional vinculado; o editor explica o motivo.
     const hiddenReason = !product
         ? products.length <= 1
-            ? 'Oculto no checkout: adicione um segundo produto ao checkout (aba Produtos) e vincule-o em “Produto oferecido”.'
+            ? 'Oculto no checkout: cadastre outro produto no Catálogo e escolha-o em “Produto oferecido”.'
             : 'Oculto no checkout: escolha o produto oferecido nas configurações deste bloco.'
         : product.isDefault
           ? 'Oculto no checkout: o produto oferecido é o mesmo produto principal. Escolha outro preço.'

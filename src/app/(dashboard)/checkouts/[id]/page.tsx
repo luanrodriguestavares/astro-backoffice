@@ -10,7 +10,9 @@ import type {
     CheckoutDraft,
     GatewayConnection,
     GatewayInsights,
+    CheckoutProductPrice,
     MediaFile,
+    Price,
     Product,
     WebhookEndpointSummary,
 } from '@/lib/api/types';
@@ -46,6 +48,7 @@ export default async function CheckoutWorkspacePage({
             canManageGateways={canManageGateways}
             initialTab={tab}
             initialPaymentSettingsOpen={settings === 'payments'}
+            catalogPrices={data.catalogPrices}
         />
     );
 }
@@ -56,7 +59,7 @@ async function loadWorkspace(id: string, canManageGateways: boolean) {
     const optional = <T,>(path: string, fallback: T, enabled = true) =>
         enabled ? apiFetch<T>(path).catch(() => fallback) : Promise.resolve(fallback);
     try {
-        const [checkout, draft, mediaFiles, connections, insights, products, webhooks] =
+        const [checkout, draft, mediaFiles, connections, insights, products, webhooks, prices] =
             await Promise.all([
                 apiFetch<Checkout>(`/api/v1/checkouts/${encodeURIComponent(id)}`),
                 apiFetch<CheckoutDraft>(`/api/v1/checkouts/${encodeURIComponent(id)}/draft`),
@@ -65,6 +68,7 @@ async function loadWorkspace(id: string, canManageGateways: boolean) {
                 optional<GatewayInsights | null>('/api/v1/gateway-insights?days=30', null),
                 optional<Product[]>('/api/v1/products?limit=100', []),
                 optional<WebhookEndpointSummary[]>('/api/v1/developer/webhook-endpoints', []),
+                optional<Price[]>('/api/v1/prices', []),
             ]);
         return {
             checkout,
@@ -72,9 +76,40 @@ async function loadWorkspace(id: string, canManageGateways: boolean) {
             mediaFiles,
             connections,
             flowResources: { insights, products, webhooks },
+            catalogPrices: offerablePrices(products, prices, checkout.defaultCurrency),
         };
     } catch (error) {
         if (error instanceof AstroApiError && error.problem.status === 404) notFound();
         throw error;
     }
+}
+
+/** Preços ativos de produtos ativos na moeda do checkout: candidatos à oferta (order bump). */
+function offerablePrices(
+    products: Product[],
+    prices: Price[],
+    currency: string,
+): CheckoutProductPrice[] {
+    const active = new Map(
+        products.filter((product) => product.status === 'active').map((item) => [item.id, item]),
+    );
+    return prices.flatMap((price) => {
+        const product = price.productId === undefined ? undefined : active.get(price.productId);
+        if (product === undefined || price.status !== 'active' || price.currency !== currency)
+            return [];
+        return [
+            {
+                productId: product.id,
+                productName: product.name,
+                priceId: price.id,
+                priceName: price.name,
+                pricingType: price.pricingType,
+                amountMinor: price.amountMinor,
+                currency: price.currency,
+                recurringInterval: price.recurringInterval,
+                recurringIntervalCount: price.recurringIntervalCount,
+                isDefault: false,
+            },
+        ];
+    });
 }
