@@ -8,8 +8,15 @@ import { TERMS_VERSION } from '@/lib/legal/terms';
 
 export async function POST(request: Request) {
     const form = await request.formData();
+    // Proteção anti-forgery do Google (double submit do g_csrf_token) no modo redirect.
+    const csrfCookie = getCookie(request.headers.get('cookie') ?? '', 'g_csrf_token');
+    const csrfBody = String(form.get('g_csrf_token') ?? '');
+    if (csrfCookie === '' || csrfBody === '' || csrfCookie !== csrfBody)
+        return googleError(request, 'Resposta inválida do Google.');
     const credential = String(form.get('credential') ?? '');
-    const invitationToken = String(form.get('invitationToken') ?? '').trim();
+    const invitationToken =
+        String(form.get('invitationToken') ?? '').trim() ||
+        getCookie(request.headers.get('cookie') ?? '', 'astro_google_invite');
     if (credential.length < 100) return googleError(request, 'Resposta inválida do Google.');
 
     try {
@@ -84,6 +91,14 @@ async function acceptInvitation(
     });
     if (!switched.ok) return undefined;
     return ((await switched.json()) as ApiEnvelope<SessionData>).data;
+}
+
+function getCookie(header: string, name: string): string {
+    for (const pair of header.split(';')) {
+        const [key, ...rest] = pair.trim().split('=');
+        if (key === name) return decodeURIComponent(rest.join('=')).trim();
+    }
+    return '';
 }
 
 function googleError(request: Request, message: string) {

@@ -9,9 +9,11 @@ declare global {
                 id: {
                     initialize(options: {
                         client_id: string;
-                        callback(response: { credential: string }): void;
+                        callback?(response: { credential: string }): void;
                         auto_select?: boolean;
                         cancel_on_tap_outside?: boolean;
+                        ux_mode: 'popup' | 'redirect';
+                        login_uri: string;
                     }): void;
                     renderButton(
                         element: HTMLElement,
@@ -31,6 +33,12 @@ declare global {
     }
 }
 
+/**
+ * Usa o modo redirect do Google Identity Services: o Google faz um POST direto em
+ * /api/auth/google com o credential, sem depender de popup/callback — que não funciona
+ * quando a página roda em um contexto sem window.opener confiável (por exemplo, o
+ * Astro Desktop), onde o popup abre no navegador externo e o retorno se perde.
+ */
 export function GoogleLoginButton({
     clientId,
     invitationToken,
@@ -44,13 +52,22 @@ export function GoogleLoginButton({
     useEffect(() => {
         let cancelled = false;
 
+        // O modo redirect do Google só devolve credential + g_csrf_token; o convite
+        // acompanha a requisição por um cookie curto definido enquanto a tela está aberta.
+        if (invitationToken) {
+            document.cookie = `astro_google_invite=${encodeURIComponent(invitationToken)}; path=/api/auth/google; samesite=lax; max-age=600${
+                process.env.NODE_ENV === 'production' ? '; secure' : ''
+            }`;
+        }
+
         function render() {
             if (cancelled || !root.current || !window.google) return;
             window.google.accounts.id.initialize({
                 client_id: clientId,
                 auto_select: false,
                 cancel_on_tap_outside: true,
-                callback: ({ credential }) => submitCredential(credential, invitationToken),
+                ux_mode: 'redirect',
+                login_uri: `${window.location.origin}/api/auth/google`,
             });
             root.current.replaceChildren();
             window.google.accounts.id.renderButton(root.current, {
@@ -93,24 +110,4 @@ export function GoogleLoginButton({
         );
 
     return <div ref={root} className="flex min-h-11 w-full justify-center" />;
-}
-
-function submitCredential(credential: string, invitationToken?: string) {
-    const form = document.createElement('form');
-    form.method = 'post';
-    form.action = '/api/auth/google';
-    const token = document.createElement('input');
-    token.type = 'hidden';
-    token.name = 'credential';
-    token.value = credential;
-    form.append(token);
-    if (invitationToken) {
-        const invitation = document.createElement('input');
-        invitation.type = 'hidden';
-        invitation.name = 'invitationToken';
-        invitation.value = invitationToken;
-        form.append(invitation);
-    }
-    document.body.append(form);
-    form.submit();
 }
