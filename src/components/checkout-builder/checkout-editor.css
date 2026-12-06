@@ -3523,7 +3523,8 @@ html body:has(.astro-checkout-editor) .custom-select-popover [role='option'][ari
 /* Tela cheia do funil, como no orquestrador: o quadro inteiro cobre a janela. */
 .ce-board[data-fullscreen] {
     position: fixed;
-    z-index: 60;
+    /* Acima do dock (60): a tela cheia cobre tudo, como no orquestrador. */
+    z-index: 70;
     inset: 0;
     height: auto;
 }
@@ -4033,43 +4034,52 @@ html body:has(.astro-checkout-editor) .custom-select-popover [role='option'][ari
     background: var(--ce-panel);
 }
 
+/* Orquestrador em tela cheia: o overlay (z 40) sobe acima do dock para não cortar o quadro. */
+.ce-payment-overlay:has(.flow-fullscreen) {
+    z-index: 70;
+}
+
 .ce-payment-overlay .ce-payment-tab {
     min-height: 0;
     flex: 1;
     border-radius: 0;
 }
 
-/* O snapshot compartilhado preserva continuidade geométrica entre as três áreas. */
-.ce-stage {
+/*
+ * O snapshot compartilhado preserva continuidade geométrica entre as três áreas. Só durante a
+ * troca: `view-transition-name` permanente cria um contexto de empilhamento no palco e prendia
+ * a tela cheia do funil e do orquestrador abaixo do dock.
+ */
+html[data-workspace-transition] .ce-stage {
     view-transition-name: checkout-workspace;
 }
 
 ::view-transition-group(checkout-workspace) {
     z-index: 50;
-    animation-duration: 420ms;
+    animation-duration: 300ms;
     animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 ::view-transition-old(checkout-workspace) {
-    animation: ce-workspace-contract 260ms cubic-bezier(0.4, 0, 1, 1) both;
+    animation: ce-workspace-contract 180ms cubic-bezier(0.4, 0, 1, 1) both;
 }
 
 html[data-workspace-transition='builder']::view-transition-new(checkout-workspace) {
-    animation: ce-workspace-build 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: ce-workspace-build 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 html[data-workspace-transition='funnel']::view-transition-new(checkout-workspace) {
-    animation: ce-workspace-unfold 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: ce-workspace-unfold 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 html[data-workspace-transition='payment']::view-transition-new(checkout-workspace) {
-    animation: ce-workspace-payment 440ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: ce-workspace-payment 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Sem blur: filtro sobre o snapshot da tela inteira custava quadros na troca de abas. */
 @keyframes ce-workspace-contract {
     to {
         opacity: 0;
-        filter: blur(2px);
         transform: scale(0.975);
     }
 }

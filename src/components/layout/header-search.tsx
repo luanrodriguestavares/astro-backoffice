@@ -423,7 +423,7 @@ export function HeaderSearch({
                                     type="button"
                                     aria-label="Fechar busca"
                                     tabIndex={-1}
-                                    className="absolute inset-0 cursor-default bg-[#0b0c10]/30"
+                                    className="ui-overlay absolute inset-0 cursor-default"
                                     onClick={() => setOpen(false)}
                                 />
                                 <motion.div

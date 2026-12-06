@@ -122,3 +122,28 @@
     background: color-mix(in srgb, var(--highlight, #2ee37f) 10%, var(--surface));
     color: color-mix(in srgb, var(--highlight, #2ee37f) 55%, var(--foreground));
 }
+
+/* Card do quadro no tema escuro: contraste próprio, sem depender do tom do fundo da coluna. */
+.dashboard-dark .roadmap-card:not(.astro-light-scope *) {
+    border-color: rgb(255 255 255 / 9%);
+    background: #262727;
+    box-shadow: 0 8px 22px rgb(0 0 0 / 24%);
+}
+
+.dashboard-dark .roadmap-card:not(.astro-light-scope *) .roadmap-card-title {
+    color: #f3f3f1;
+}
+
+.dashboard-dark .roadmap-card:not(.astro-light-scope *) .roadmap-card-text {
+    color: #c9ccca;
+}
+
+.dashboard-dark .roadmap-card:not(.astro-light-scope *) .roadmap-card-more {
+    color: color-mix(in srgb, var(--brand) 55%, #ffffff);
+}
+
+.dashboard-dark .roadmap-card:not(.astro-light-scope *) .idea-category {
+    border-color: rgb(255 255 255 / 12%);
+    background: rgb(255 255 255 / 6%);
+    color: #d6d8d6;
+}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 
@@ -661,12 +661,21 @@ function RoadmapCard({
     onEdit: () => void;
     onLike: () => void;
 }) {
+    // Descrição longa: 4 linhas no quadro e "Ler mais" para abrir o texto inteiro no card.
+    const descriptionRef = useRef<HTMLParagraphElement>(null);
+    const [expanded, setExpanded] = useState(false);
+    const [overflowing, setOverflowing] = useState(false);
+    useLayoutEffect(() => {
+        const element = descriptionRef.current;
+        if (element === null || expanded) return;
+        setOverflowing(element.scrollHeight > element.clientHeight + 1);
+    }, [idea.description, expanded]);
     return (
         <article
             draggable={canModerate && !moving}
             onDragStart={onDragStart}
             onDragEnd={onDragEnd}
-            className={`group rounded-[18px] border border-border bg-surface p-4 shadow-[0_8px_22px_rgba(45,40,85,.04)] transition ${
+            className={`roadmap-card group rounded-[18px] border border-border bg-surface p-4 shadow-[0_8px_22px_rgba(45,40,85,.04)] transition ${
                 canModerate ? 'cursor-grab active:cursor-grabbing' : ''
             } ${dragging ? 'scale-[.98] opacity-45' : 'hover:-translate-y-0.5 hover:border-brand/18'} ${
                 moving ? 'animate-pulse opacity-60' : ''
@@ -674,7 +683,7 @@ function RoadmapCard({
         >
             <CategoryBadge category={idea.category} />
             <div className="mt-2.5 flex items-start justify-between gap-3">
-                <h3 className="text-[13px] font-semibold leading-5 tracking-[-0.01em]">
+                <h3 className="roadmap-card-title text-[13px] font-semibold leading-5 tracking-[-0.01em]">
                     {idea.title}
                 </h3>
                 {canModerate && (
@@ -688,9 +697,24 @@ function RoadmapCard({
                     </Button>
                 )}
             </div>
-            <p className="mt-2 line-clamp-4 text-[11px] leading-[1.65] text-muted">
+            <p
+                ref={descriptionRef}
+                className={`roadmap-card-text mt-2 whitespace-pre-line break-words text-[11px] leading-[1.65] text-muted ${
+                    expanded ? '' : 'line-clamp-4'
+                }`}
+            >
                 {idea.description}
             </p>
+            {(overflowing || expanded) && (
+                <button
+                    type="button"
+                    className="roadmap-card-more mt-1.5 text-[10px] font-semibold text-brand-strong hover:underline"
+                    aria-expanded={expanded}
+                    onClick={() => setExpanded((value) => !value)}
+                >
+                    {expanded ? 'Mostrar menos' : 'Ler mais'}
+                </button>
+            )}
             <div className="mt-3 flex min-h-8 items-center justify-between gap-3 border-t border-border/70 pt-2.5">
                 {idea.adminEdited ? (
                     <p className="text-[9px] font-medium text-muted/75">

@@ -9,6 +9,7 @@ import {
     Children,
     createContext,
     isValidElement,
+    startTransition,
     useCallback,
     useContext,
     useEffect,
@@ -1950,6 +1951,11 @@ function measureDockLabel(element: HTMLSpanElement | null) {
     void document.fonts.ready.then(measure);
 }
 
+interface WorkspaceViewTransition {
+    readonly finished: Promise<void>;
+    skipTransition?: () => void;
+}
+
 function tabPreviewKind(tab: WorkspaceTab): DockPreviewKind | null {
     const page = tabPage(tab);
     if (page === null) return 'funnel';
@@ -2204,6 +2210,7 @@ export function CheckoutEditor({
     const document = useRef<CheckoutDocument>(draft.document);
     const stage = useRef<HTMLDivElement>(null);
     const workspaceTransitionId = useRef(0);
+    const runningWorkspaceTransition = useRef<WorkspaceViewTransition | null>(null);
     const pendingBuilderCommit = useRef<{
         data: BuilderData;
         screen: CheckoutPreviewScreen;
@@ -2460,7 +2467,7 @@ export function CheckoutEditor({
     const transformWorkspace = useCallback(
         (target: 'builder' | 'funnel' | 'payment', update: () => void) => {
             const transitionDocument = window.document as Document & {
-                startViewTransition?: (callback: () => void) => { finished: Promise<void> };
+                startViewTransition?: (callback: () => void) => WorkspaceViewTransition;
             };
             if (
                 !transitionDocument.startViewTransition ||
@@ -2470,11 +2477,25 @@ export function CheckoutEditor({
                 return;
             }
 
+            // Troca rápida (outra animação ainda rodando): pula a animação e deixa o React
+            // interromper a renderização da aba anterior. Empilhar transições, cada uma montando
+            // o editor de forma síncrona, derrubava o FPS.
+            const running = runningWorkspaceTransition.current;
+            if (running !== null) {
+                running.skipTransition?.();
+                runningWorkspaceTransition.current = null;
+                delete window.document.documentElement.dataset.workspaceTransition;
+                startTransition(update);
+                return;
+            }
+
             const transitionId = ++workspaceTransitionId.current;
             window.document.documentElement.dataset.workspaceTransition = target;
             const transition = transitionDocument.startViewTransition(() => flushSync(update));
+            runningWorkspaceTransition.current = transition;
             const clearTransitionTarget = () => {
                 if (workspaceTransitionId.current === transitionId) {
+                    runningWorkspaceTransition.current = null;
                     delete window.document.documentElement.dataset.workspaceTransition;
                 }
             };
