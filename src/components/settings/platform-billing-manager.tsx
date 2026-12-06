@@ -2,14 +2,14 @@
 
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { loadStripe, type Stripe } from '@stripe/stripe-js';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { BillingHero } from '@/components/settings/billing-hero';
 import { Button } from '@/components/ui/button';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { Modal, ModalBody, ModalFooter, ModalHeader } from '@/components/ui/modal';
 import { showToast } from '@/components/ui/toast';
-import type { PlatformBillingSummary } from '@/lib/api/types';
+import type { PlatformBillingAccount, PlatformBillingSummary } from '@/lib/api/types';
 
 type BillingTab = 'plan' | 'usage' | 'history';
 
@@ -21,9 +21,11 @@ interface CheckoutState {
 
 export function PlatformBillingManager({
     summary,
+    account,
     canManage,
 }: {
     summary: PlatformBillingSummary;
+    account?: PlatformBillingAccount;
     canManage: boolean;
 }) {
     const [tab, setTab] = useState<BillingTab>('plan');
@@ -35,6 +37,72 @@ export function PlatformBillingManager({
     const hasContractedPlan = ['active', 'trialing', 'past_due'].includes(subscription.status);
     const closeCheckout = useCallback(() => setCheckout(null), []);
     const closeCancellation = useCallback(() => setCancelOpen(false), []);
+    const [cardUpdate, setCardUpdate] = useState<CardUpdateState | null>(null);
+    const [preparingCard, setPreparingCard] = useState(false);
+    const [resuming, setResuming] = useState(false);
+    const closeCardUpdate = useCallback(() => setCardUpdate(null), []);
+    const providerManaged =
+        subscription.billingProvider === 'stripe' && subscription.providerSubscriptionId !== null;
+    const returnedSetup = useRef(false);
+
+    // Volta de uma autenticação 3DS com redirecionamento: conclui a troca do cartão.
+    useEffect(() => {
+        if (returnedSetup.current) return;
+        const params = new URLSearchParams(window.location.search);
+        const setupIntentId = params.get('setup_intent');
+        if (setupIntentId === null) return;
+        returnedSetup.current = true;
+        params.delete('setup_intent');
+        params.delete('setup_intent_client_secret');
+        params.delete('redirect_status');
+        window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
+        void savePaymentMethod(setupIntentId).then((saved) => {
+            if (saved) window.location.reload();
+        });
+    }, []);
+
+    async function openCardUpdate() {
+        setPreparingCard(true);
+        try {
+            const response = await fetch('/api/platform-billing/payment-method', {
+                method: 'POST',
+            });
+            const payload = (await response.json()) as {
+                data?: { clientSecret: string; publishableKey: string };
+                detail?: string;
+            };
+            if (!response.ok || payload.data === undefined)
+                throw new Error(payload.detail ?? 'Não foi possível preparar a troca de cartão.');
+            setCardUpdate({
+                clientSecret: payload.data.clientSecret,
+                stripe: loadStripe(payload.data.publishableKey),
+            });
+        } catch (error) {
+            showToast({
+                tone: 'error',
+                description: error instanceof Error ? error.message : 'Tente novamente.',
+            });
+        } finally {
+            setPreparingCard(false);
+        }
+    }
+
+    async function resumeSubscription() {
+        setResuming(true);
+        try {
+            const response = await fetch('/api/platform-billing/resume', { method: 'POST' });
+            const payload = (await response.json()) as { detail?: string };
+            if (!response.ok) throw new Error(payload.detail ?? 'Não foi possível reativar.');
+            showToast({ tone: 'success', description: 'Assinatura reativada.' });
+            window.location.reload();
+        } catch (error) {
+            showToast({
+                tone: 'error',
+                description: error instanceof Error ? error.message : 'Tente novamente.',
+            });
+            setResuming(false);
+        }
+    }
 
     async function choosePlan(plan: PlatformBillingSummary['plans'][number]) {
         setSelectedPlan(plan.code);
@@ -139,24 +207,6 @@ export function PlatformBillingManager({
                                     Pagamento por {paymentMethod(subscription.paymentMethod)}
                                 </span>
                             )}
-                            {hasContractedPlan &&
-                                subscription.providerSubscriptionId !== null &&
-                                !subscription.cancelAtPeriodEnd && (
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        disabled={!canManage || canceling}
-                                        title={
-                                            canManage
-                                                ? 'Interromper as próximas cobranças'
-                                                : 'Somente administradores podem cancelar a assinatura'
-                                        }
-                                        onClick={() => setCancelOpen(true)}
-                                        className="ml-auto text-danger hover:text-danger"
-                                    >
-                                        Cancelar assinatura
-                                    </Button>
-                                )}
                         </div>
                     )
                 }
@@ -187,6 +237,18 @@ export function PlatformBillingManager({
 
             {tab === 'plan' && (
                 <div className="space-y-5">
+                    <PaymentMethodPanel
+                        account={account}
+                        providerManaged={providerManaged}
+                        canManage={canManage}
+                        cancelAtPeriodEnd={subscription.cancelAtPeriodEnd}
+                        periodEndsAt={subscription.currentPeriodEndsAt}
+                        preparingCard={preparingCard}
+                        resuming={resuming}
+                        onUpdateCard={() => void openCardUpdate()}
+                        onCancel={() => setCancelOpen(true)}
+                        onResume={() => void resumeSubscription()}
+                    />
                     <section className="glass-panel overflow-hidden rounded-[26px]">
                         <div className="border-b border-border px-5 py-5 sm:px-6">
                             <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
@@ -298,7 +360,42 @@ export function PlatformBillingManager({
                 </section>
             )}
 
-            {tab === 'history' && <BillingHistory history={summary.history} />}
+            {tab === 'history' && (
+                <div className="space-y-5">
+                    <InvoiceList account={account} providerManaged={providerManaged} />
+                    <BillingHistory history={summary.history} />
+                </div>
+            )}
+
+            <Modal
+                open={cardUpdate !== null}
+                onClose={closeCardUpdate}
+                labelledBy="card-update-title"
+            >
+                {cardUpdate && (
+                    <>
+                        <ModalHeader
+                            eyebrow="Pagamento seguro"
+                            title="Trocar cartão"
+                            description="O novo cartão passa a ser usado nas próximas renovações do Astro."
+                            titleId="card-update-title"
+                            onClose={closeCardUpdate}
+                        />
+                        <ModalBody>
+                            <Elements
+                                stripe={cardUpdate.stripe}
+                                options={{
+                                    clientSecret: cardUpdate.clientSecret,
+                                    locale: 'pt-BR',
+                                    appearance: stripeAppearance,
+                                }}
+                            >
+                                <CardUpdateForm />
+                            </Elements>
+                        </ModalBody>
+                    </>
+                )}
+            </Modal>
 
             <Modal
                 open={checkout !== null}
@@ -320,14 +417,7 @@ export function PlatformBillingManager({
                                 options={{
                                     clientSecret: checkout.clientSecret,
                                     locale: 'pt-BR',
-                                    appearance: {
-                                        theme: 'stripe',
-                                        variables: {
-                                            colorPrimary: '#101214',
-                                            borderRadius: '12px',
-                                            fontFamily: 'Inter, system-ui, sans-serif',
-                                        },
-                                    },
+                                    appearance: stripeAppearance,
                                 }}
                             >
                                 <StripePaymentForm />
@@ -386,6 +476,309 @@ export function PlatformBillingManager({
             </Modal>
         </div>
     );
+}
+
+interface CardUpdateState {
+    clientSecret: string;
+    stripe: PromiseLike<Stripe | null>;
+}
+
+const stripeAppearance = {
+    theme: 'stripe' as const,
+    variables: {
+        colorPrimary: '#101214',
+        borderRadius: '12px',
+        fontFamily: 'Inter, system-ui, sans-serif',
+    },
+};
+
+async function savePaymentMethod(setupIntentId: string) {
+    try {
+        const response = await fetch('/api/platform-billing/payment-method/confirm', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ setupIntentId }),
+        });
+        const payload = (await response.json()) as {
+            data?: { retriedOpenInvoice: boolean };
+            detail?: string;
+        };
+        if (!response.ok || payload.data === undefined)
+            throw new Error(payload.detail ?? 'Não foi possível salvar o cartão.');
+        showToast({
+            tone: 'success',
+            description: payload.data.retriedOpenInvoice
+                ? 'Cartão atualizado. Tentamos de novo a cobrança pendente com ele.'
+                : 'Cartão atualizado para as próximas renovações.',
+        });
+        return true;
+    } catch (error) {
+        showToast({
+            tone: 'error',
+            description: error instanceof Error ? error.message : 'Tente novamente.',
+        });
+        return false;
+    }
+}
+
+function CardUpdateForm() {
+    const stripe = useStripe();
+    const elements = useElements();
+    const [submitting, setSubmitting] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    async function submit(event: React.FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (!stripe || !elements) return;
+        setSubmitting(true);
+        setError(null);
+        const result = await stripe.confirmSetup({
+            elements,
+            confirmParams: { return_url: `${window.location.origin}/settings?view=plan` },
+            redirect: 'if_required',
+        });
+        if (result.error) {
+            setError(result.error.message ?? 'Não foi possível validar o cartão.');
+            setSubmitting(false);
+            return;
+        }
+        if (await savePaymentMethod(result.setupIntent.id)) {
+            window.setTimeout(() => window.location.reload(), 700);
+            return;
+        }
+        setSubmitting(false);
+    }
+
+    return (
+        <form onSubmit={(event) => void submit(event)}>
+            <PaymentElement options={{ layout: 'tabs' }} />
+            {error && (
+                <p className="mt-4 rounded-xl border border-danger/20 bg-danger/5 px-4 py-3 text-[12px] text-danger">
+                    {error}
+                </p>
+            )}
+            <div className="mt-6 flex items-center justify-between gap-4 border-t border-border pt-5">
+                <p className="max-w-xs text-[11px] leading-5 text-muted">
+                    Os dados completos do cartão não passam pelos servidores do Astro.
+                </p>
+                <Button type="submit" variant="primary" disabled={!stripe || submitting}>
+                    {submitting ? 'Salvando…' : 'Salvar cartão'}
+                </Button>
+            </div>
+        </form>
+    );
+}
+
+function PaymentMethodPanel({
+    account,
+    providerManaged,
+    canManage,
+    cancelAtPeriodEnd,
+    periodEndsAt,
+    preparingCard,
+    resuming,
+    onUpdateCard,
+    onCancel,
+    onResume,
+}: {
+    account?: PlatformBillingAccount;
+    providerManaged: boolean;
+    canManage: boolean;
+    cancelAtPeriodEnd: boolean;
+    periodEndsAt: string;
+    preparingCard: boolean;
+    resuming: boolean;
+    onUpdateCard(): void;
+    onCancel(): void;
+    onResume(): void;
+}) {
+    const card = account?.card ?? null;
+    const adminOnly = canManage ? undefined : 'Somente administradores podem alterar a cobrança';
+    return (
+        <section className="glass-panel rounded-[26px] p-5 sm:p-6">
+            <div className="flex flex-wrap items-center gap-4">
+                <span className="grid size-11 shrink-0 place-items-center rounded-2xl border border-border bg-surface-muted text-muted">
+                    <Icon name="card" className="size-5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+                        Forma de pagamento
+                    </p>
+                    {!providerManaged ? (
+                        <>
+                            <p className="mt-1 text-[14px] font-semibold">
+                                Nenhum cartão cadastrado
+                            </p>
+                            <p className="mt-0.5 text-[12px] text-muted">
+                                O cartão aparece aqui quando você assinar um plano.
+                            </p>
+                        </>
+                    ) : card ? (
+                        <>
+                            <p className="mt-1 text-[14px] font-semibold">
+                                {cardBrand(card.brand)} •••• {card.last4}
+                            </p>
+                            <p className="mt-0.5 text-[12px] text-muted">
+                                {card.expMonth && card.expYear
+                                    ? `Validade ${String(card.expMonth).padStart(2, '0')}/${String(card.expYear).slice(-2)} · `
+                                    : ''}
+                                {cancelAtPeriodEnd
+                                    ? `Cancelamento agendado: acesso até ${date(periodEndsAt)}`
+                                    : `Próxima cobrança em ${date(periodEndsAt)}`}
+                            </p>
+                        </>
+                    ) : (
+                        <>
+                            <p className="mt-1 text-[14px] font-semibold">
+                                {account?.available === false
+                                    ? 'Não foi possível consultar o cartão agora'
+                                    : 'Cartão não identificado'}
+                            </p>
+                            <p className="mt-0.5 text-[12px] text-muted">
+                                {account?.available === false
+                                    ? 'Tente recarregar a página em instantes.'
+                                    : 'Cadastre um cartão para as próximas renovações.'}
+                            </p>
+                        </>
+                    )}
+                </div>
+                {providerManaged && (
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            className="!h-10"
+                            disabled={!canManage || preparingCard}
+                            title={adminOnly}
+                            onClick={onUpdateCard}
+                        >
+                            {preparingCard
+                                ? 'Preparando…'
+                                : card
+                                  ? 'Trocar cartão'
+                                  : 'Cadastrar cartão'}
+                        </Button>
+                        {cancelAtPeriodEnd ? (
+                            <Button
+                                type="button"
+                                variant="primary"
+                                className="!h-10"
+                                disabled={!canManage || resuming}
+                                title={adminOnly}
+                                onClick={onResume}
+                            >
+                                {resuming ? 'Reativando…' : 'Reativar assinatura'}
+                            </Button>
+                        ) : (
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                className="!h-10 text-danger hover:text-danger"
+                                disabled={!canManage}
+                                title={adminOnly ?? 'Interromper as próximas cobranças'}
+                                onClick={onCancel}
+                            >
+                                Cancelar assinatura
+                            </Button>
+                        )}
+                    </div>
+                )}
+            </div>
+        </section>
+    );
+}
+
+function InvoiceList({
+    account,
+    providerManaged,
+}: {
+    account?: PlatformBillingAccount;
+    providerManaged: boolean;
+}) {
+    const invoices = account?.invoices ?? [];
+    return (
+        <section className="glass-panel overflow-hidden rounded-[26px]">
+            <div className="px-6 py-5 sm:px-7">
+                <h2 className="text-lg font-semibold">Faturas</h2>
+                <p className="mt-1 text-[13px] text-muted">
+                    Pagamentos da sua assinatura do Astro, com recibo para baixar.
+                </p>
+            </div>
+            <div className="border-t border-border">
+                {invoices.length === 0 ? (
+                    <p className="px-6 py-10 text-center text-[13px] text-muted">
+                        {account?.available === false
+                            ? 'Não foi possível consultar as faturas agora. Tente em instantes.'
+                            : providerManaged
+                              ? 'Nenhuma fatura emitida ainda.'
+                              : 'Você está no período gratuito: nenhuma fatura foi emitida.'}
+                    </p>
+                ) : (
+                    <ul className="divide-y divide-border">
+                        {invoices.map((invoice) => (
+                            <li
+                                key={invoice.id}
+                                className="flex flex-wrap items-center gap-x-6 gap-y-2 px-6 py-4 text-[13px] sm:px-7"
+                            >
+                                <span className="w-28 text-muted">{date(invoice.createdAt)}</span>
+                                <span className="min-w-0 flex-1 font-medium">
+                                    {invoice.number ?? 'Fatura'}
+                                </span>
+                                <StatusBadge status={invoiceStatus(invoice.status)} />
+                                <span className="w-28 text-right font-semibold tabular-nums">
+                                    {money(invoice.amountMinor, invoice.currency)}
+                                </span>
+                                <span className="flex w-40 justify-end gap-3">
+                                    {invoice.hostedUrl && (
+                                        <a
+                                            href={invoice.hostedUrl}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="font-semibold text-brand-strong hover:underline"
+                                        >
+                                            {invoice.status === 'open' ? 'Pagar' : 'Ver'}
+                                        </a>
+                                    )}
+                                    {invoice.pdfUrl && (
+                                        <a
+                                            href={invoice.pdfUrl}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="inline-flex items-center gap-1 font-semibold text-brand-strong hover:underline"
+                                        >
+                                            <Icon name="download" className="size-3.5" />
+                                            PDF
+                                        </a>
+                                    )}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </div>
+        </section>
+    );
+}
+
+function invoiceStatus(status: string) {
+    if (status === 'open') return 'open_invoice';
+    if (status === 'uncollectible') return 'failed';
+    if (status === 'void') return 'void';
+    return status;
+}
+
+function cardBrand(brand: string) {
+    const names: Record<string, string> = {
+        visa: 'Visa',
+        mastercard: 'Mastercard',
+        amex: 'American Express',
+        elo: 'Elo',
+        hipercard: 'Hipercard',
+        discover: 'Discover',
+        diners: 'Diners',
+        jcb: 'JCB',
+    };
+    return names[brand] ?? 'Cartão';
 }
 
 function StripePaymentForm() {
@@ -574,6 +967,8 @@ function StatusBadge({ status }: { status: string }) {
         failed: 'Falhou',
         pending: 'Aguardando contratação',
         updated: 'Atualizado',
+        open_invoice: 'Em aberto',
+        void: 'Anulada',
     };
     return (
         <span className="inline-flex rounded-full border border-border bg-surface-muted/60 px-2.5 py-1 text-[11px] font-semibold">

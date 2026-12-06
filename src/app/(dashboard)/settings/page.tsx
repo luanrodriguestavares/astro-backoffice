@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Icon } from '@/components/ui/icon';
 import { currentOrganization, currentUser } from '@/lib/auth/permissions';
 import { apiFetch, AstroApiError } from '@/lib/api/server';
-import type { PlatformBillingSummary } from '@/lib/api/types';
+import type { PlatformBillingAccount, PlatformBillingSummary } from '@/lib/api/types';
 
 export default async function SettingsPage({
     searchParams,
@@ -20,6 +20,10 @@ export default async function SettingsPage({
     if (view === 'plan') {
         let billing: PlatformBillingSummary | undefined;
         let billingError: string | undefined;
+        // Cartão e faturas vêm da Stripe: se ela falhar, o resto da página continua.
+        const accountRequest = apiFetch<PlatformBillingAccount>(
+            '/api/v1/platform/billing/account',
+        ).catch(() => undefined);
         try {
             billing = await apiFetch<PlatformBillingSummary>('/api/v1/platform/billing');
         } catch (error) {
@@ -49,7 +53,11 @@ export default async function SettingsPage({
                         </p>
                     </section>
                 ) : (
-                    <PlatformBillingManager summary={billing} canManage={canManageBilling} />
+                    <PlatformBillingManager
+                        summary={billing}
+                        account={await accountRequest}
+                        canManage={canManageBilling}
+                    />
                 )}
             </>
         );

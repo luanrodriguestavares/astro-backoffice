@@ -90,6 +90,22 @@ export interface PlatformAdminPlan {
     entitlements: PlatformAdminEntitlement[];
 }
 
+export interface PlatformBillingAccount {
+    /** false quando a Stripe não respondeu: o painel avisa em vez de mostrar vazio. */
+    available: boolean;
+    card: { brand: string; last4: string; expMonth: number | null; expYear: number | null } | null;
+    invoices: Array<{
+        id: string;
+        number: string | null;
+        status: string;
+        amountMinor: number;
+        currency: string;
+        createdAt: string;
+        hostedUrl: string | null;
+        pdfUrl: string | null;
+    }>;
+}
+
 export interface PlatformBillingSummary {
     billingConfigured: boolean;
     subscription: {

@@ -500,7 +500,7 @@ function PriceRow({
                 ) : (
                     <div className="w-[150px] shrink-0 text-[12px] font-semibold">
                         Cobrança
-                        <p className="mt-1.5 flex h-10 items-center rounded-xl border border-border bg-surface-muted/60 px-3 text-[13px] font-normal text-muted">
+                        <p className="mt-1.5 flex h-10 items-center rounded-xl border border-border bg-[var(--control-bg)] px-3 text-[13px] font-normal text-muted">
                             Pagamento único
                         </p>
                     </div>
