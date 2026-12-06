@@ -345,7 +345,7 @@ export function PlatformBillingManager({
                             {date(subscription.currentPeriodEndsAt)}.
                         </p>
                     </div>
-                    <div className="mt-7 grid gap-6 lg:grid-cols-2">
+                    <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                         {summary.usage
                             .filter((item) => item.enabled)
                             .map((item) => (
@@ -936,22 +936,29 @@ function BillingHistory({ history }: { history: PlatformBillingSummary['history'
 function UsageRow({ item }: { item: PlatformBillingSummary['usage'][number] }) {
     const label =
         typeof item.metadata.label === 'string' ? item.metadata.label : featureLabel(item.feature);
+    // Limites em centavos (volume de vendas) aparecem em reais.
+    const format = (value: number) =>
+        item.feature.endsWith('_minor') ? money(value, 'BRL') : value.toLocaleString('pt-BR');
     return (
-        <div className="rounded-2xl border border-border bg-surface-muted/25 p-5">
-            <div className="flex items-center justify-between gap-3">
-                <p className="text-[13px] font-semibold">{label}</p>
-                <p className="text-[12px] text-muted">
-                    {item.used.toLocaleString('pt-BR')} de{' '}
-                    {item.limit === null ? 'ilimitado' : item.limit.toLocaleString('pt-BR')}
-                </p>
-            </div>
-            {item.limit !== null && (
-                <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface-muted">
-                    <span
-                        className="block h-full rounded-full bg-brand transition-[width]"
-                        style={{ width: `${Math.max(2, item.usagePercent ?? 0)}%` }}
-                    />
-                </div>
+        <div className="flex min-h-[112px] flex-col rounded-2xl border border-border bg-surface-muted/25 p-4">
+            <p className="text-[12px] font-semibold leading-5 text-muted">{label}</p>
+            {item.limit === null ? (
+                <p className="mt-auto pt-3 text-[15px] font-semibold">Ilimitado</p>
+            ) : (
+                <>
+                    <p className="mt-auto pt-3 text-[15px] font-semibold tabular-nums">
+                        {format(item.used)}
+                        <span className="ml-1 text-[12px] font-normal text-muted">
+                            de {format(item.limit)}
+                        </span>
+                    </p>
+                    <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-surface-muted">
+                        <span
+                            className="block h-full rounded-full bg-brand transition-[width]"
+                            style={{ width: `${Math.max(2, item.usagePercent ?? 0)}%` }}
+                        />
+                    </div>
+                </>
             )}
         </div>
     );
