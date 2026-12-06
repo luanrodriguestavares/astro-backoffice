@@ -15,16 +15,20 @@ interface GoogleFlowState {
     state: string;
     nonce: string;
     invite?: string;
+    /** Login iniciado pelo Astro Desktop: a sessão volta para o app pelo loopback local. */
+    desktop?: { port: number; state: string };
 }
 
 /** Início: gera state/nonce, guarda num cookie curto e manda o navegador ao Google. */
 export function GET(request: Request) {
     const url = new URL(request.url);
     const invite = url.searchParams.get('invite')?.trim().slice(0, 512) || undefined;
+    const desktop = desktopHandoff(url.searchParams);
     const flow: GoogleFlowState = {
         state: randomToken(),
         nonce: randomToken(),
         ...(invite ? { invite } : {}),
+        ...(desktop ? { desktop } : {}),
     };
     const google = new URL('https://accounts.google.com/o/oauth2/v2/auth');
     google.search = new URLSearchParams({
@@ -97,6 +101,7 @@ export async function POST(request: Request) {
                 : session.organization === undefined
                   ? '/admin'
                   : '/dashboard';
+        if (flow.desktop) return desktopHandoffPage(flow.desktop, destination, session);
         return sameSiteRedirect(destination, session);
     } catch {
         return googleError(request, 'O login com Google está indisponível no momento.');
@@ -157,6 +162,50 @@ function getCookie(header: string, name: string): string {
         if (key === name) return decodeURIComponent(rest.join('=')).trim();
     }
     return '';
+}
+
+/**
+ * Astro Desktop: o login aconteceu no navegador do sistema. A sessão não fica no navegador;
+ * vai por POST (fora do histórico) para o servidor temporário do app em 127.0.0.1, que confere
+ * o state que ele mesmo gerou antes de aceitar.
+ */
+function desktopHandoffPage(
+    desktop: { port: number; state: string },
+    destination: string,
+    session: SessionData,
+) {
+    const fields = {
+        state: desktop.state,
+        accessToken: session.accessToken,
+        refreshToken: session.refreshToken,
+        expiresIn: String(session.expiresIn),
+        destination,
+    };
+    const inputs = Object.entries(fields)
+        .map(([name, value]) => `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`)
+        .join('');
+    const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>Voltando ao Astro…</title></head><body style="font-family:system-ui,sans-serif;color:#6a6e73;display:grid;place-items:center;min-height:100vh;margin:0"><form id="astro-desktop" method="post" action="http://127.0.0.1:${desktop.port}/callback">${inputs}<p>Login concluído. <button type="submit">Voltar ao Astro Desktop</button></p></form><script>document.getElementById('astro-desktop').submit()</script></body></html>`;
+    const response = new NextResponse(html, {
+        status: 200,
+        headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
+    });
+    return clearFlow(response);
+}
+
+function desktopHandoff(params: URLSearchParams) {
+    const port = Number(params.get('desktop_port'));
+    const state = params.get('desktop_state') ?? '';
+    if (!Number.isInteger(port) || port < 1024 || port > 65535) return undefined;
+    if (!/^[A-Za-z0-9_-]{20,128}$/.test(state)) return undefined;
+    return { port, state };
+}
+
+function escapeHtml(value: string) {
+    return value
+        .replaceAll('&', '&amp;')
+        .replaceAll('"', '&quot;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;');
 }
 
 function googleError(request: Request, message: string) {

@@ -5,7 +5,8 @@ const contentSecurityPolicy = [
     "base-uri 'self'",
     "object-src 'none'",
     "frame-ancestors 'self'",
-    "form-action 'self'",
+    // Loopback do Astro Desktop: recebe a sessão depois do login com Google no navegador.
+    "form-action 'self' http://127.0.0.1:*",
     `script-src 'self' 'unsafe-inline' https://js.stripe.com https://www.youtube.com${process.env.NODE_ENV === 'production' ? '' : " 'unsafe-eval'"}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
