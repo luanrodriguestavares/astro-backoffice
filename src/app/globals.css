@@ -1867,7 +1867,10 @@ html:not(.dashboard-dark) .dashboard-theme-switch-moon {
     background: #272828 !important;
 }
 
-.astro-dark-portals .modal-surface label:has(> input[type='checkbox']) {
+/* Só labels que já são cartões (têm borda); label simples de checkbox não ganha faixa. */
+.astro-dark-portals
+    .modal-surface
+    label:has(> input[type='checkbox']):is([class^='border'], [class*=' border']) {
     border-color: rgb(255 255 255 / 8%) !important;
     background: rgb(255 255 255 / 3%) !important;
 }
@@ -3884,4 +3887,10 @@ html.astro-dark-portals .skeleton-block {
     .checkout-thumb-skeleton {
         animation: none;
     }
+}
+
+/* Checkbox e radio nativos no tom do painel escuro, não no azul do navegador. */
+.dashboard-dark input:is([type='checkbox'], [type='radio']),
+html.astro-dark-portals input:is([type='checkbox'], [type='radio']) {
+    accent-color: var(--foreground);
 }

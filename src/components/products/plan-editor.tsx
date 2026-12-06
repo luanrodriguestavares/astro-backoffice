@@ -951,10 +951,10 @@ function Switch({
             className="inline-flex items-center gap-2 text-[12px] font-semibold"
         >
             <span
-                className={`relative h-5 w-9 shrink-0 rounded-full border transition ${checked ? 'border-transparent bg-brand' : 'border-border bg-surface-muted'}`}
+                className={`relative h-5 w-9 shrink-0 rounded-full border border-transparent transition ${checked ? 'bg-brand' : 'bg-[color-mix(in_srgb,var(--foreground)_18%,transparent)]'}`}
             >
                 <span
-                    className={`absolute top-1/2 size-3.5 -translate-y-1/2 rounded-full shadow-sm transition-all ${checked ? 'left-[18px] bg-brand-contrast' : 'left-0.5 bg-[var(--control-bg)]'}`}
+                    className={`absolute top-1/2 size-3.5 -translate-y-1/2 rounded-full shadow-sm transition-all ${checked ? 'left-[18px] bg-brand-contrast' : 'left-0.5 bg-white'}`}
                 />
             </span>
             {label}
