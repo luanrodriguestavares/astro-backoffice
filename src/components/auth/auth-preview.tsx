@@ -13,6 +13,7 @@ import { Icon, type IconName } from '@/components/ui/icon';
  */
 
 export type ShowcaseMode = 'login' | 'register';
+
 export type Glyph = 'chart' | 'bolt' | 'flow' | 'funnel' | 'layout';
 
 /** Ícones preenchidos e arredondados dos destaques da vitrine. */
@@ -127,6 +128,7 @@ function usePreviewScene() {
 /* ------------------------------------------------------------------ */
 
 type Tone = 'trigger' | 'logic' | 'page' | 'neutral' | 'success' | 'danger';
+
 type Anchor = 'left' | 'right' | 'top' | 'bottom';
 
 interface MiniNode {

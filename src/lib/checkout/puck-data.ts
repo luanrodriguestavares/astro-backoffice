@@ -105,8 +105,7 @@ export function documentToPuck(
         root: { props },
         content: pageSections(document, pageId)
             .filter(
-                (section) =>
-                    section.visible && supported.has(section.type as CheckoutSectionType),
+                (section) => section.visible && supported.has(section.type as CheckoutSectionType),
             )
             .map((section) => ({
                 type: section.type,

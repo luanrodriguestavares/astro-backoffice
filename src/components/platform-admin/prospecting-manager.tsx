@@ -10,13 +10,48 @@ import { TableActionButton } from '@/components/ui/table-action-button';
 
 type Stage = 'novo' | 'conversando' | 'demo' | 'integrando' | 'cliente' | 'perdido';
 
-const STAGES: { value: Stage; label: string; help: string; tone: 'neutral' | 'info' | 'success' | 'warning' | 'danger' }[] = [
-    { value: 'novo', label: 'Novo contato', help: 'Achei a pessoa, ainda não falei.', tone: 'neutral' },
-    { value: 'conversando', label: 'Conversando', help: 'Primeira mensagem enviada e respondida.', tone: 'info' },
-    { value: 'demo', label: 'Viu a demonstração', help: 'Abriu o checkout de demonstração.', tone: 'info' },
-    { value: 'integrando', label: 'Integrando', help: 'Aceitou a oferta e estou integrando.', tone: 'warning' },
-    { value: 'cliente', label: 'Cliente 🎉', help: 'Fez a primeira venda pelo Astro.', tone: 'success' },
-    { value: 'perdido', label: 'Não rolou', help: 'Sem interesse ou sumiu. Fica o registro.', tone: 'danger' },
+const STAGES: {
+    value: Stage;
+    label: string;
+    help: string;
+    tone: 'neutral' | 'info' | 'success' | 'warning' | 'danger';
+}[] = [
+    {
+        value: 'novo',
+        label: 'Novo contato',
+        help: 'Achei a pessoa, ainda não falei.',
+        tone: 'neutral',
+    },
+    {
+        value: 'conversando',
+        label: 'Conversando',
+        help: 'Primeira mensagem enviada e respondida.',
+        tone: 'info',
+    },
+    {
+        value: 'demo',
+        label: 'Viu a demonstração',
+        help: 'Abriu o checkout de demonstração.',
+        tone: 'info',
+    },
+    {
+        value: 'integrando',
+        label: 'Integrando',
+        help: 'Aceitou a oferta e estou integrando.',
+        tone: 'warning',
+    },
+    {
+        value: 'cliente',
+        label: 'Cliente 🎉',
+        help: 'Fez a primeira venda pelo Astro.',
+        tone: 'success',
+    },
+    {
+        value: 'perdido',
+        label: 'Não rolou',
+        help: 'Sem interesse ou sumiu. Fica o registro.',
+        tone: 'danger',
+    },
 ];
 
 const CHANNELS = [
@@ -147,9 +182,7 @@ export function ProspectingManager() {
             const overview = await load();
             if (overview !== null) {
                 setData(overview);
-                setSelectedTemplate(
-                    (current) => current ?? overview.templates[0] ?? null,
-                );
+                setSelectedTemplate((current) => current ?? overview.templates[0] ?? null);
             }
             router.refresh();
             return true;
@@ -165,7 +198,10 @@ export function ProspectingManager() {
             setCopied(`${template.id}:${contact?.id ?? 'nada'}`);
             window.setTimeout(() => setCopied(null), 2000);
         } catch {
-            setNotice({ tone: 'error', text: 'Não consegui copiar. Selecione o texto manualmente.' });
+            setNotice({
+                tone: 'error',
+                text: 'Não consegui copiar. Selecione o texto manualmente.',
+            });
         }
     }
 
@@ -269,7 +305,7 @@ export function ProspectingManager() {
                                     <p className="text-sm text-muted-foreground">
                                         Produto: {contact.productNote}
                                     </p>
-                                    )}
+                                )}
                                 <div className="flex flex-wrap gap-2 pt-1">
                                     {data.templates.map((template) => (
                                         <TableActionButton
@@ -279,7 +315,11 @@ export function ProspectingManager() {
                                                     ? 'Copiado!'
                                                     : `Copiar: ${template.touchLabel}`
                                             }
-                                            icon={copied === `${template.id}:${contact.id}` ? 'check' : 'copy'}
+                                            icon={
+                                                copied === `${template.id}:${contact.id}`
+                                                    ? 'check'
+                                                    : 'copy'
+                                            }
                                             onClick={() => void copyTemplate(template, contact)}
                                         />
                                     ))}
@@ -290,7 +330,13 @@ export function ProspectingManager() {
                                             const ok = await mutate(
                                                 `/contacts/${contact.id}`,
                                                 'PATCH',
-                                                { touchNow: true, stage: contact.stage === 'novo' ? 'conversando' : contact.stage },
+                                                {
+                                                    touchNow: true,
+                                                    stage:
+                                                        contact.stage === 'novo'
+                                                            ? 'conversando'
+                                                            : contact.stage,
+                                                },
                                             );
                                             if (ok)
                                                 setNotice({
@@ -320,8 +366,16 @@ export function ProspectingManager() {
                                 stage: 'novo',
                             });
                             if (ok) {
-                                setNotice({ tone: 'success', text: `${newContact.name} adicionado à lista.` });
-                                setNewContact({ name: '', handle: '', channel: 'linkedin', productNote: '' });
+                                setNotice({
+                                    tone: 'success',
+                                    text: `${newContact.name} adicionado à lista.`,
+                                });
+                                setNewContact({
+                                    name: '',
+                                    handle: '',
+                                    channel: 'linkedin',
+                                    productNote: '',
+                                });
                             }
                         }}
                     >
@@ -391,7 +445,9 @@ export function ProspectingManager() {
                                         label="Remover"
                                         icon="trash"
                                         onClick={async () => {
-                                            if (!window.confirm(`Remover ${contact.name} da lista?`))
+                                            if (
+                                                !window.confirm(`Remover ${contact.name} da lista?`)
+                                            )
                                                 return;
                                             await mutate(`/contacts/${contact.id}`, 'DELETE');
                                         }}
@@ -427,7 +483,9 @@ export function ProspectingManager() {
                                             onChange={async (event) => {
                                                 await mutate(`/contacts/${contact.id}`, 'PATCH', {
                                                     nextTouchAt: event.target.value
-                                                        ? new Date(`${event.target.value}T12:00:00Z`).toISOString()
+                                                        ? new Date(
+                                                              `${event.target.value}T12:00:00Z`,
+                                                          ).toISOString()
                                                         : null,
                                                 });
                                             }}
@@ -436,7 +494,10 @@ export function ProspectingManager() {
                                 </div>
                                 {STAGES.find((stage) => stage.value === contact.stage)?.help && (
                                     <p className="text-xs text-muted-foreground">
-                                        {STAGES.find((stage) => stage.value === contact.stage)?.help}
+                                        {
+                                            STAGES.find((stage) => stage.value === contact.stage)
+                                                ?.help
+                                        }
                                     </p>
                                 )}
                             </div>

@@ -22,7 +22,13 @@ export function Brand({
         <Link href={href} className="inline-flex items-center" aria-label="Astro">
             {compact ? (
                 // eslint-disable-next-line @next/next/no-img-element -- SVG estático, sem otimização
-                <img src="/astro-mark.svg" alt="Astro" width={28} height={28} className="size-7 rounded-[7px]" />
+                <img
+                    src="/astro-mark.svg"
+                    alt="Astro"
+                    width={28}
+                    height={28}
+                    className="size-7 rounded-[7px]"
+                />
             ) : (
                 // eslint-disable-next-line @next/next/no-img-element -- SVG estático, sem otimização
                 <img src={src} alt="Astro" width={120} height={28} className="h-7 w-auto" />

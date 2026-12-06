@@ -1,6 +1,5 @@
 'use client';
 
-
 import { Icon, type IconName } from '@/components/ui/icon';
 import type { FlowGraph } from '@/lib/api/types';
 import { autoLayout } from '@/lib/orchestration/flow';
@@ -73,14 +72,11 @@ export function FlowAiChat({
                 previousGenerationId,
                 conversation,
             ): Promise<AiReply<FlowGeneration>> => {
-                const result = await aiRequest<FlowGeneration>(
-                    '/api/ai/payment-flow-generations',
-                    {
-                        request,
-                        conversation,
-                        ...(previousGenerationId ? { previousGenerationId } : {}),
-                    },
-                );
+                const result = await aiRequest<FlowGeneration>('/api/ai/payment-flow-generations', {
+                    request,
+                    conversation,
+                    ...(previousGenerationId ? { previousGenerationId } : {}),
+                });
                 return {
                     id: result.id,
                     text: result.reply,
@@ -91,8 +87,13 @@ export function FlowAiChat({
             }}
             renderResult={(result, _reply, latest) =>
                 result.graph && (
-                <FlowResult result={result} graph={result.graph} latest={latest} onApply={onApply} />
-            )
+                    <FlowResult
+                        result={result}
+                        graph={result.graph}
+                        latest={latest}
+                        onApply={onApply}
+                    />
+                )
             }
         />
     );
@@ -129,7 +130,9 @@ export function FlowResult({
                     <div>
                         <p className="font-semibold">Este fluxo usa dados de simulação</p>
                         <ul className="mt-1 space-y-1">
-                            {result.simulated?.map((item) => <li key={item}>{item}</li>)}
+                            {result.simulated?.map((item) => (
+                                <li key={item}>{item}</li>
+                            ))}
                         </ul>
                     </div>
                 </div>
@@ -205,7 +208,9 @@ function Notice({
               ? 'border-[#f1dfb5] bg-[#fffaf0] text-[#8a5a00] dark:bg-[rgb(140_100_0/14%)] dark:text-[#f2c66d]'
               : 'border-border bg-surface-muted text-muted';
     return (
-        <div className={`mx-4 mt-3 rounded-xl border px-3.5 py-2.5 text-[12px] leading-5 ${palette}`}>
+        <div
+            className={`mx-4 mt-3 rounded-xl border px-3.5 py-2.5 text-[12px] leading-5 ${palette}`}
+        >
             <p className="font-semibold">{title}</p>
             <ul className="mt-1 list-disc space-y-0.5 pl-4">
                 {children.map((item) => (
@@ -232,8 +237,10 @@ function appliedItems(graph: FlowGraph, simulatedNotices: number) {
             gatewayConnectionIds?: string[];
             cases?: unknown[];
         };
-        if (node.type === 'gateway' && config.gatewayConnectionId) gateways.add(config.gatewayConnectionId);
-        if (node.type === 'cheapest') for (const id of config.gatewayConnectionIds ?? []) gateways.add(id);
+        if (node.type === 'gateway' && config.gatewayConnectionId)
+            gateways.add(config.gatewayConnectionId);
+        if (node.type === 'cheapest')
+            for (const id of config.gatewayConnectionIds ?? []) gateways.add(id);
         if (node.type === 'switch') rules += (config.cases?.length ?? 0) + 1;
         if (node.type === 'condition' || node.type === 'split') rules += 1;
         if (node.type === 'send_email') emails += 1;
@@ -245,8 +252,14 @@ function appliedItems(graph: FlowGraph, simulatedNotices: number) {
             icon: 'layers',
             label: `${plural(gateways.size, 'gateway configurado', 'gateways configurados')}${simulatedNotices > 0 ? ' (inclui simulados)' : ''}`,
         });
-    if (rules > 0) items.push({ icon: 'route', label: plural(rules, 'regra de roteamento', 'regras de roteamento') });
-    if (emails > 0) items.push({ icon: 'mail', label: plural(emails, 'envio de e-mail', 'envios de e-mail') });
-    if (webhooks > 0) items.push({ icon: 'webhook', label: plural(webhooks, 'webhook', 'webhooks') });
+    if (rules > 0)
+        items.push({
+            icon: 'route',
+            label: plural(rules, 'regra de roteamento', 'regras de roteamento'),
+        });
+    if (emails > 0)
+        items.push({ icon: 'mail', label: plural(emails, 'envio de e-mail', 'envios de e-mail') });
+    if (webhooks > 0)
+        items.push({ icon: 'webhook', label: plural(webhooks, 'webhook', 'webhooks') });
     return items;
 }

@@ -7,6 +7,7 @@ import { CustomSelect } from '@/components/ui/custom-select';
 import { Icon } from '@/components/ui/icon';
 
 type Provider = 'gemini' | 'openai' | 'openrouter' | 'groq' | 'custom';
+
 interface Settings {
     enabled: boolean;
     source: 'astro' | 'byok';

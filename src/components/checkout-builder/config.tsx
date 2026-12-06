@@ -838,6 +838,7 @@ const hiddenFunnelActionOptions = [
     { label: 'Configurado no fluxo', value: 'next' },
     { label: 'Sem ação', value: 'none' },
 ] as const;
+
 function FunnelPageField({
     name,
     id,
@@ -6121,7 +6122,8 @@ function useCatalogPlanPrices(): CheckoutCatalogPrice[] {
         let active = true;
         const ids = productIds.split(',');
         void Promise.all(ids.map(fetchProductPlans)).then((lists) => {
-            if (active) setPlansByProduct(Object.fromEntries(ids.map((id, i) => [id, lists[i] ?? []])));
+            if (active)
+                setPlansByProduct(Object.fromEntries(ids.map((id, i) => [id, lists[i] ?? []])));
         });
         return () => {
             active = false;

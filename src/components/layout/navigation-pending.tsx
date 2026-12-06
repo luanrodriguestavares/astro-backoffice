@@ -57,6 +57,7 @@ export function NavigationPending({ children }: { children: React.ReactNode }) {
                 window.setTimeout(() => setNavigation(null), GIVE_UP_AFTER_MS),
             );
         }
+
         document.addEventListener('click', onClick, true);
         return () => document.removeEventListener('click', onClick, true);
     }, []);

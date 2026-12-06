@@ -58,7 +58,8 @@ export function useAiTarget(target: AiTarget | null) {
     });
     const kind = target?.kind;
     const label = target?.label;
-    const signature = target?.kind === 'checkout' ? target.prices.map((price) => price.priceId).join(',') : '';
+    const signature =
+        target?.kind === 'checkout' ? target.prices.map((price) => price.priceId).join(',') : '';
     useEffect(() => {
         if (!context || !kind || !latest.current) return;
         const current = latest.current;
@@ -72,7 +73,7 @@ export function useAiTarget(target: AiTarget | null) {
                           if (latestTarget?.kind === 'payment_flow') latestTarget.apply(graph);
                       },
                   }
-                  : {
+                : {
                       ...current,
                       apply: (document: CheckoutDocument, id: string) => {
                           const latestTarget = latest.current;
@@ -218,7 +219,8 @@ function AssistantWindow({
                         key="flow"
                         compact
                         storageKey={`payment_flow:${pathname}`}
-                        onApply={(graph) => target.apply(graph)} />
+                        onApply={(graph) => target.apply(graph)}
+                    />
                 ) : target?.kind === 'checkout' ? (
                     <CheckoutAiChat
                         key={`checkout-${target.prices.map((price) => price.priceId).join(',')}`}

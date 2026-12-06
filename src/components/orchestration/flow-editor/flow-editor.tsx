@@ -1733,7 +1733,7 @@ function Editor({
                                         pannable
                                         zoomable
                                         ariaLabel="Mapa do fluxo"
-                    position="bottom-left"
+                                        position="bottom-left"
                                         style={{ width: 168, height: 112 }}
                                         className="!hidden md:!block"
                                         nodeBorderRadius={8}

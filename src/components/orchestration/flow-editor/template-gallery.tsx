@@ -108,7 +108,9 @@ export function TemplateGallery({
                             </Button>
                         ))}
                     </div>
-                    <label className={`relative block w-[220px] ${filter === 'ai' ? 'invisible' : ''}`}>
+                    <label
+                        className={`relative block w-[220px] ${filter === 'ai' ? 'invisible' : ''}`}
+                    >
                         <Icon
                             name="search"
                             className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted"
@@ -137,23 +139,23 @@ export function TemplateGallery({
                         <FlowAiChat onApply={onUseAi} storageKey={`payment_flow:${pathname}`} />
                     </div>
                 ) : (
-                <div className="min-h-0 flex-1 overflow-y-auto p-6">
-                    {visible.length === 0 ? (
-                        <p className="text-[13px] text-muted">Nenhum modelo encontrado.</p>
-                    ) : (
-                        <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]">
-                            {visible.map(({ template, graph }) => (
-                                <li key={template.id}>
-                                    <TemplateCard
-                                        template={template}
-                                        graph={graph}
-                                        onUse={() => onUse(template, graph)}
-                                    />
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </div>
+                    <div className="min-h-0 flex-1 overflow-y-auto p-6">
+                        {visible.length === 0 ? (
+                            <p className="text-[13px] text-muted">Nenhum modelo encontrado.</p>
+                        ) : (
+                            <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]">
+                                {visible.map(({ template, graph }) => (
+                                    <li key={template.id}>
+                                        <TemplateCard
+                                            template={template}
+                                            graph={graph}
+                                            onUse={() => onUse(template, graph)}
+                                        />
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </div>
                 )}
             </section>
         </div>,

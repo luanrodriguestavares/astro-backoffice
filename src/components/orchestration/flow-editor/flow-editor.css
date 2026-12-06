@@ -983,16 +983,31 @@ body.flow-moving-section * {
     scrollbar-width: thin;
 }
 
-:is(.flow-palette-shell, .flow-context-panel, .flow-palette-shell *, .flow-context-panel *)::-webkit-scrollbar {
+:is(
+    .flow-palette-shell,
+    .flow-context-panel,
+    .flow-palette-shell *,
+    .flow-context-panel *
+)::-webkit-scrollbar {
     width: 4px;
     height: 4px;
 }
 
-:is(.flow-palette-shell, .flow-context-panel, .flow-palette-shell *, .flow-context-panel *)::-webkit-scrollbar-track {
+:is(
+    .flow-palette-shell,
+    .flow-context-panel,
+    .flow-palette-shell *,
+    .flow-context-panel *
+)::-webkit-scrollbar-track {
     background: transparent;
 }
 
-:is(.flow-palette-shell, .flow-context-panel, .flow-palette-shell *, .flow-context-panel *)::-webkit-scrollbar-thumb {
+:is(
+    .flow-palette-shell,
+    .flow-context-panel,
+    .flow-palette-shell *,
+    .flow-context-panel *
+)::-webkit-scrollbar-thumb {
     border-radius: 999px;
     background: rgb(115 123 119 / 30%);
 }

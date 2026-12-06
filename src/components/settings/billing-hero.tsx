@@ -218,8 +218,7 @@ function PlanSummary({
     plan: Plan;
     used?: { checkouts?: number; domains?: number };
 }) {
-    const { monthlySalesMinor, publishedCheckouts, customDomains, connectedGateways } =
-        plan.limits;
+    const { monthlySalesMinor, publishedCheckouts, customDomains, connectedGateways } = plan.limits;
     return (
         <>
             <div className="flex items-start justify-between gap-3">

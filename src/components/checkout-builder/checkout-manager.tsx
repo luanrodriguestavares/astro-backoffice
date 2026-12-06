@@ -416,7 +416,7 @@ export function CheckoutManager({
                                                   : `Modelo: ${checkoutTemplates.find((item) => item.id === template)?.name ?? ''}. Defina o nome e a oferta principal.`
                                               : step === 'ai'
                                                 ? 'Converse com a IA até gostar do resultado. O checkout abre no editor como rascunho.'
-                                              : 'Defina a identidade visual básica. Todas as opções podem ser alteradas depois, em Aparência, no editor.'}
+                                                : 'Defina a identidade visual básica. Todas as opções podem ser alteradas depois, em Aparência, no editor.'}
                                     </p>
                                 </div>
                                 <Button
@@ -489,7 +489,9 @@ export function CheckoutManager({
                                                     Criar com o Aster
                                                 </span>
                                                 <span className="mt-0.5 block text-[12.5px] leading-5 text-muted">
-                                                    Descreva a oferta e o público; o Aster monta estrutura, cores, tipografia e textos com os blocos do editor.
+                                                    Descreva a oferta e o público; o Aster monta
+                                                    estrutura, cores, tipografia e textos com os
+                                                    blocos do editor.
                                                 </span>
                                             </span>
                                             <Icon
@@ -596,7 +598,10 @@ export function CheckoutManager({
                                             variant="ghost"
                                             onClick={() => setStep('details')}
                                         >
-                                            <Icon name="arrow-right" className="size-3.5 rotate-180" />
+                                            <Icon
+                                                name="arrow-right"
+                                                className="size-3.5 rotate-180"
+                                            />
                                             Voltar
                                         </Button>
                                     </div>

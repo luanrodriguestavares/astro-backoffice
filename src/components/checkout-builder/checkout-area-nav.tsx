@@ -19,7 +19,10 @@ export function CheckoutAreaNav({
     canReadAnalytics?: boolean;
 }) {
     return (
-        <nav className="mb-4 flex w-fit items-center gap-1 rounded-2xl border border-border bg-surface/80 p-1 shadow-sm" aria-label="Área de checkouts">
+        <nav
+            className="mb-4 flex w-fit items-center gap-1 rounded-2xl border border-border bg-surface/80 p-1 shadow-sm"
+            aria-label="Área de checkouts"
+        >
             {areas
                 .filter((area) => area.id !== 'analytics' || canReadAnalytics)
                 .map((area) => (

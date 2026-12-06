@@ -40,7 +40,16 @@ function estimatePillWidth(label: string) {
 function samplePath(path: string) {
     const n = (path.match(/-?\d*\.?\d+(?:e-?\d+)?/gi) ?? []).map(Number);
     if (n.length < 8) return null;
-    const [x0, y0, x1, y1, x2, y2, x3, y3] = n as [number, number, number, number, number, number, number, number];
+    const [x0, y0, x1, y1, x2, y2, x3, y3] = n as [
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+    ];
     return Array.from({ length: PATH_SAMPLES + 1 }, (_, i) => {
         const t = i / PATH_SAMPLES;
         const u = 1 - t;

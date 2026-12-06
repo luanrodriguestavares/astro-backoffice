@@ -800,7 +800,9 @@ function ScreenMenuActions({ onSelect }: { onSelect(): void }) {
                 >
                     <Icon name={screenIcons[kinds.get(page.id) ?? 'checkout']} className="size-4" />
                     <span>{page.name}</span>
-                    {page.id === preview.screen && <Icon name="check" className="ml-auto size-3.5" />}
+                    {page.id === preview.screen && (
+                        <Icon name="check" className="ml-auto size-3.5" />
+                    )}
                 </button>
             ))}
             <span className="ce-menu-separator" />
@@ -1861,7 +1863,13 @@ function EditorMoreMenu({
                     ? triggerRect.bottom + gap
                     : triggerRect.top - menuRect.height - gap;
             setPosition({
-                left: Math.max(8, Math.min(triggerRect.right - menuRect.width, window.innerWidth - menuRect.width - 8)),
+                left: Math.max(
+                    8,
+                    Math.min(
+                        triggerRect.right - menuRect.width,
+                        window.innerWidth - menuRect.width - 8,
+                    ),
+                ),
                 top: Math.max(8, Math.min(top, window.innerHeight - menuRect.height - 8)),
             });
         };
@@ -1934,7 +1942,9 @@ function EditorMoreMenu({
  * no inspector do nó Pagamento, e o editor de nós abre por cima, em tela cheia.
  */
 type WorkspaceTab = 'funnel' | `page:${string}`;
+
 type DockPreviewTarget = WorkspaceTab | 'payment';
+
 const CHECKOUT_WORKSPACE_TAB: WorkspaceTab = `page:${CHECKOUT_PAGE_ID}`;
 
 /**
@@ -2760,9 +2770,7 @@ export function CheckoutEditor({
                     deferBuilderCommit();
                 }
                 if (next !== 'funnel')
-                    setWorkspaceTabs((tabs) =>
-                        tabs.includes(next) ? tabs : [...tabs, next],
-                    );
+                    setWorkspaceTabs((tabs) => (tabs.includes(next) ? tabs : [...tabs, next]));
                 setPaymentAdvancedOpen(payment);
                 setTab(next);
             });
@@ -3385,8 +3393,7 @@ export function CheckoutEditor({
                             data-selected={paymentAdvancedOpen || undefined}
                             data-preview-open={dockPreview === 'payment' || undefined}
                             onPointerEnter={(event) => {
-                                if (event.pointerType === 'mouse')
-                                    scheduleDockPreview('payment');
+                                if (event.pointerType === 'mouse') scheduleDockPreview('payment');
                             }}
                             onPointerLeave={() => hideDockPreview('payment')}
                         >

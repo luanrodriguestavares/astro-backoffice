@@ -2190,12 +2190,9 @@ html .astro-checkout-editor .ce-sidebar-page-switcher .custom-select-trigger {
 }
 
 /* O espelho do drag nasce dentro da sidebar; libera o recorte para ele acompanhar o cursor. */
-.astro-checkout-editor:has([data-dnd-dragging] [data-puck-drawer-item])
-    [class*='_Sidebar--left_'],
-.astro-checkout-editor:has([data-dnd-dragging][data-puck-drawer-item])
-    [class*='_Sidebar--left_'],
-.astro-checkout-editor:has([data-dnd-overlay] [data-puck-drawer-item])
-    [class*='_Sidebar--left_'] {
+.astro-checkout-editor:has([data-dnd-dragging] [data-puck-drawer-item]) [class*='_Sidebar--left_'],
+.astro-checkout-editor:has([data-dnd-dragging][data-puck-drawer-item]) [class*='_Sidebar--left_'],
+.astro-checkout-editor:has([data-dnd-overlay] [data-puck-drawer-item]) [class*='_Sidebar--left_'] {
     z-index: 100;
     overflow: visible !important;
 }
@@ -5429,7 +5426,6 @@ html .astro-checkout-editor .ce-toolbar-screen .custom-select-trigger {
     ::view-transition-new(checkout-workspace) {
         animation: none;
     }
-
 }
 
 /* Semântica de cursor de aplicativo desktop: mão só para links; controles mantêm a seta. */

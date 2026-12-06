@@ -16,14 +16,14 @@ export default async function DashboardLayout({ children }: { children: React.Re
     };
     return (
         <AiAssistantProvider>
-        <DashboardShell
-            user={user}
-            organization={organization}
-            organizations={organizations}
-            billingAccess={billingAccess}
-        >
-            {children}
-        </DashboardShell>
+            <DashboardShell
+                user={user}
+                organization={organization}
+                organizations={organizations}
+                billingAccess={billingAccess}
+            >
+                {children}
+            </DashboardShell>
         </AiAssistantProvider>
     );
 }

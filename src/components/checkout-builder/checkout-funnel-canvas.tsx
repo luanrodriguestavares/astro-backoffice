@@ -83,10 +83,15 @@ export const PAYMENT_NODE_ID = '__payment';
 export const ENTRY_NODE_ID = '__entry';
 
 type PagedNode = Node<FunnelNodeData, 'checkout-page'>;
+
 type PaymentNode = Node<{ payment: FunnelPaymentSummary; routes: FunnelRoutes }, 'payment'>;
+
 type FunnelRoutes = { pix: boolean; boleto: boolean };
+
 type EntryNode = Node<{ onQuickAdd?(screen: { x: number; y: number }): void }, 'entry'>;
+
 type FunnelNode = PagedNode | PaymentNode | EntryNode;
+
 type FunnelEdge = FlowCanvasEdge;
 
 export function CheckoutFunnelCanvas({
@@ -944,6 +949,7 @@ const nodeTypes = {
 };
 
 type FunnelTone = 'success' | 'danger' | 'brand' | 'warning';
+
 type FunnelOutput = { id: string; label: string; tone: FunnelTone };
 
 /** Saídas do pagamento, só com as formas que têm rota (as desligadas no checkout somem). */
@@ -1259,6 +1265,7 @@ function entryPosition() {
 function paymentPosition(contentCount: number) {
     return { x: (contentCount + 1) * columnGap, y: mainRow };
 }
+
 const edgeTypes = { flow: FlowEdge };
 
 function defaultPosition(

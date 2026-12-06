@@ -163,7 +163,9 @@ export function CustomSelect({
                 onClick={() => setOpen((current) => !current)}
                 className="ui-control custom-select-trigger flex h-11 w-full items-center justify-between gap-3 px-3.5 text-left font-normal disabled:opacity-50"
             >
-                <span className={`min-w-0 flex-1 truncate ${label ? 'text-foreground' : 'text-muted'}`}>
+                <span
+                    className={`min-w-0 flex-1 truncate ${label ? 'text-foreground' : 'text-muted'}`}
+                >
                     {selectedOption && renderValue
                         ? renderValue(selectedOption)
                         : (label ?? placeholder)}

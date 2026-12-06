@@ -158,7 +158,10 @@ export function PhoneMockupShell({
             ))}
             <div
                 className="relative h-full w-full bg-[#16171b] shadow-[0_0_0_1.5px_#2c2e35,0_28px_70px_rgba(16,18,20,.26)]"
-                style={{ padding: px(device.bezel), borderRadius: px(device.radius + device.bezel) }}
+                style={{
+                    padding: px(device.bezel),
+                    borderRadius: px(device.radius + device.bezel),
+                }}
             >
                 <div
                     className="relative flex h-full w-full flex-col overflow-hidden"
@@ -213,21 +216,31 @@ function PhoneStatusIcons({ scale }: { scale: number }) {
                 <rect x="12" y="0" width="3" height="10" rx="1" />
             </svg>
             <svg width={px(27)} height={px(13)} viewBox="0 0 22 11" fill="none">
-                <rect x="0.5" y="0.5" width="18" height="10" rx="3" stroke="currentColor" opacity=".4" />
+                <rect
+                    x="0.5"
+                    y="0.5"
+                    width="18"
+                    height="10"
+                    rx="3"
+                    stroke="currentColor"
+                    opacity=".4"
+                />
                 <rect x="2" y="2" width="13" height="7" rx="1.6" fill="currentColor" />
-                <rect x="19.5" y="3.5" width="1.6" height="4" rx=".8" fill="currentColor" opacity=".4" />
+                <rect
+                    x="19.5"
+                    y="3.5"
+                    width="1.6"
+                    height="4"
+                    rx=".8"
+                    fill="currentColor"
+                    opacity=".4"
+                />
             </svg>
         </span>
     );
 }
 
-function PhoneBrowserBar({
-    scale,
-    address,
-}: {
-    scale: number;
-    address?: string;
-}) {
+function PhoneBrowserBar({ scale, address }: { scale: number; address?: string }) {
     const px = (value: number) => value * scale;
     return (
         <div
@@ -239,7 +252,13 @@ function PhoneBrowserBar({
                 className="flex w-full items-center justify-center truncate rounded-full bg-black/[0.06] text-[#3c3c43]"
                 style={{ height: px(36), gap: px(6), fontSize: px(14) }}
             >
-                <svg width={px(11)} height={px(13)} viewBox="0 0 11 13" fill="currentColor" opacity=".6">
+                <svg
+                    width={px(11)}
+                    height={px(13)}
+                    viewBox="0 0 11 13"
+                    fill="currentColor"
+                    opacity=".6"
+                >
                     <path d="M5.5 0A3.5 3.5 0 0 0 2 3.5V5H1a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1H9V3.5A3.5 3.5 0 0 0 5.5 0Zm-2 3.5a2 2 0 1 1 4 0V5h-4V3.5Z" />
                 </svg>
                 <span className="truncate">{address ?? 'checkout'}</span>

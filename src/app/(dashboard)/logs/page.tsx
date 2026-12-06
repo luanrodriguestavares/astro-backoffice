@@ -51,4 +51,5 @@ async function LogResults({ view, params }: { view: LogView; params: Search }) {
     const rows = await apiFetch<ApiRequestLog[]>(`/api/v1/developer/logs/requests?${query}`);
     return <ApiRequestList rows={rows} />;
 }
+
 import { redirect } from 'next/navigation';

@@ -534,7 +534,8 @@ const apiKeyScopeGroups = [
             {
                 value: 'checkout_sessions.write',
                 label: 'Criar links de checkout',
-                description: 'Gera o link de pagamento no servidor, com a referência do seu usuário.',
+                description:
+                    'Gera o link de pagamento no servidor, com a referência do seu usuário.',
             },
             {
                 value: 'payments.read',

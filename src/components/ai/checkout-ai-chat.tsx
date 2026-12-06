@@ -128,7 +128,9 @@ export function CheckoutAiChat({
 
     return (
         <div className="flex h-full min-h-0 flex-col">
-            <div className={`ai-brand-bar shrink-0 border-b border-border ${compact ? 'px-5 py-2.5' : 'px-6 py-3'}`}>
+            <div
+                className={`ai-brand-bar shrink-0 border-b border-border ${compact ? 'px-5 py-2.5' : 'px-6 py-3'}`}
+            >
                 <div className="mx-auto max-w-[760px]">
                     <button
                         type="button"
@@ -153,7 +155,9 @@ export function CheckoutAiChat({
                         />
                     </button>
                     {brandOpen && (
-                        <div className={`ai-fade-in mt-3 grid gap-2.5 pb-1 ${compact ? 'grid-cols-2' : 'sm:grid-cols-2'}`}>
+                        <div
+                            className={`ai-fade-in mt-3 grid gap-2.5 pb-1 ${compact ? 'grid-cols-2' : 'sm:grid-cols-2'}`}
+                        >
                             <BrandField
                                 label="Cor da marca"
                                 placeholder="#c2185b"
@@ -166,7 +170,10 @@ export function CheckoutAiChat({
                                 placeholder="7"
                                 value={brand.guaranteeDays}
                                 onChange={(guaranteeDays) =>
-                                    setBrand({ ...brand, guaranteeDays: guaranteeDays.replace(/\D/g, '') })
+                                    setBrand({
+                                        ...brand,
+                                        guaranteeDays: guaranteeDays.replace(/\D/g, ''),
+                                    })
                                 }
                             />
                             <BrandField
@@ -188,9 +195,7 @@ export function CheckoutAiChat({
             <div className="min-h-0 flex-1">
                 <AiChat<CheckoutGeneration | FlowGeneration>
                     task="checkout"
-                    {...(onApplyPaymentFlow
-                        ? { taskForRequest: checkoutAssistantTask }
-                        : {})}
+                    {...(onApplyPaymentFlow ? { taskForRequest: checkoutAssistantTask } : {})}
                     title={
                         onApplyPaymentFlow
                             ? `O que você quer ajustar em ${productName}?`
@@ -284,8 +289,11 @@ export function CheckoutAiChat({
 }
 
 function buildInput(request: string, productName: string, prices: CheckoutAiPrice[], brand: Brand) {
-    const https = (value: string) => (/^https:\/\/\S+$/i.test(value.trim()) ? value.trim() : undefined);
-    const accent = /^#[0-9a-f]{6}$/i.test(brand.accentColor.trim()) ? brand.accentColor.trim() : undefined;
+    const https = (value: string) =>
+        /^https:\/\/\S+$/i.test(value.trim()) ? value.trim() : undefined;
+    const accent = /^#[0-9a-f]{6}$/i.test(brand.accentColor.trim())
+        ? brand.accentColor.trim()
+        : undefined;
     const days = brand.guaranteeDays === '' ? undefined : Number(brand.guaranteeDays);
     const logoUrl = https(brand.logoUrl);
     const bannerUrl = https(brand.bannerUrl);
@@ -299,9 +307,7 @@ function buildInput(request: string, productName: string, prices: CheckoutAiPric
                 amountMinor: price.amountMinor,
                 currency: price.currency,
                 pricingType: price.pricingType === 'recurring' ? 'recurring' : 'one_time',
-                ...(price.recurringInterval
-                    ? { recurringInterval: price.recurringInterval }
-                    : {}),
+                ...(price.recurringInterval ? { recurringInterval: price.recurringInterval } : {}),
             })),
         },
         ...(accent ? { brand: { accentColor: accent } } : {}),
@@ -430,8 +436,12 @@ function CheckoutResult({
                         className="rounded-lg p-2.5 shadow-sm"
                         style={{ background: theme.surfaceColor, color: theme.textColor }}
                     >
-                        <p className="text-[12px] font-semibold leading-4">Aa · {fontLabel(theme.headingFontFamily, theme.fontFamily)}</p>
-                        <p className="mt-0.5 text-[10px] opacity-70">{fontLabel(theme.fontFamily)}</p>
+                        <p className="text-[12px] font-semibold leading-4">
+                            Aa · {fontLabel(theme.headingFontFamily, theme.fontFamily)}
+                        </p>
+                        <p className="mt-0.5 text-[10px] opacity-70">
+                            {fontLabel(theme.fontFamily)}
+                        </p>
                     </div>
                     <span
                         className="block rounded-full py-1.5 text-center text-[10.5px] font-semibold"
@@ -461,7 +471,12 @@ function CheckoutResult({
                         </div>
                     ))}
                     <div className="mt-1 flex items-center gap-1.5">
-                        {[theme.backgroundColor, theme.surfaceColor, theme.textColor, theme.accentColor].map(
+                        {[
+                            theme.backgroundColor,
+                            theme.surfaceColor,
+                            theme.textColor,
+                            theme.accentColor,
+                        ].map(
                             (color, index) =>
                                 color && (
                                     <span
@@ -535,7 +550,9 @@ function outlineOf(document: CheckoutDocument) {
     const grid = gridIndex >= 0 ? sections[gridIndex] : undefined;
     const column = (name: string) =>
         ((grid?.props?.[name] as Block[] | undefined) ?? [])
-            .filter((block) => !(block.type === 'product_summary' && block.props?.mobileOnly === true))
+            .filter(
+                (block) => !(block.type === 'product_summary' && block.props?.mobileOnly === true),
+            )
             .map((block) => block.type);
     const areas = grid
         ? [
@@ -581,7 +598,9 @@ function fontLabel(font?: string, fallback?: string) {
 function readableOn(color?: string) {
     const hex = /^#([0-9a-f]{6})$/i.exec(color ?? '')?.[1];
     if (!hex) return '#ffffff';
-    const [r, g, b] = [0, 2, 4].map((index) => Number.parseInt(hex.slice(index, index + 2), 16) / 255);
+    const [r, g, b] = [0, 2, 4].map(
+        (index) => Number.parseInt(hex.slice(index, index + 2), 16) / 255,
+    );
     const luminance = 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
     return luminance > 0.55 ? '#101214' : '#ffffff';
 }

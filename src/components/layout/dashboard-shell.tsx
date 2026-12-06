@@ -308,12 +308,14 @@ export function DashboardShell({
     // uma vez, junto com a largura da sidebar, refazia o layout do menu a cada quadro.
     const [collapseChanging, setCollapseChanging] = useState(false);
     const collapseTimer = useRef(0);
+
     function toggleCollapsed() {
         setCollapseChanging(true);
         setCollapsed((value) => !value);
         window.clearTimeout(collapseTimer.current);
         collapseTimer.current = window.setTimeout(() => setCollapseChanging(false), 260);
     }
+
     const dashboardTheme = useSyncExternalStore(
         subscribeDashboardTheme,
         getDashboardTheme,
