@@ -1,113 +1,39 @@
-'use client';
-
-import { useEffect, useRef, useState } from 'react';
-
-declare global {
-    interface Window {
-        google?: {
-            accounts: {
-                id: {
-                    initialize(options: {
-                        client_id: string;
-                        callback?(response: { credential: string }): void;
-                        auto_select?: boolean;
-                        cancel_on_tap_outside?: boolean;
-                        ux_mode: 'popup' | 'redirect';
-                        login_uri: string;
-                    }): void;
-                    renderButton(
-                        element: HTMLElement,
-                        options: {
-                            type: 'standard';
-                            theme: 'outline';
-                            size: 'large';
-                            shape: 'pill';
-                            text: 'continue_with';
-                            width: number;
-                            logo_alignment: 'left';
-                        },
-                    ): void;
-                };
-            };
-        };
-    }
-}
+import { GOOGLE_CALLBACK_PATH } from '@/lib/auth/google';
 
 /**
- * Usa o modo redirect do Google Identity Services: o Google faz um POST direto em
- * /api/auth/google com o credential, sem depender de popup/callback — que não funciona
- * quando a página roda em um contexto sem window.opener confiável (por exemplo, o
- * Astro Desktop), onde o popup abre no navegador externo e o retorno se perde.
+ * Login com Google por redirecionamento de página inteira (OpenID Connect, form_post):
+ * sem script do Google na página, sem popup e sem iframe — funciona igual no navegador
+ * e no Astro Desktop. O servidor cria state/nonce em GET /api/auth/google e o Google
+ * devolve o id_token por POST no mesmo endereço.
  */
-export function GoogleLoginButton({
-    clientId,
-    invitationToken,
-}: {
-    clientId: string;
-    invitationToken?: string;
-}) {
-    const root = useRef<HTMLDivElement>(null);
-    const [failed, setFailed] = useState(false);
-
-    useEffect(() => {
-        let cancelled = false;
-
-        // O modo redirect do Google só devolve credential + g_csrf_token; o convite
-        // acompanha a requisição por um cookie curto definido enquanto a tela está aberta.
-        if (invitationToken) {
-            document.cookie = `astro_google_invite=${encodeURIComponent(invitationToken)}; path=/api/auth/google; samesite=lax; max-age=600${
-                process.env.NODE_ENV === 'production' ? '; secure' : ''
-            }`;
-        }
-
-        function render() {
-            if (cancelled || !root.current || !window.google) return;
-            window.google.accounts.id.initialize({
-                client_id: clientId,
-                auto_select: false,
-                cancel_on_tap_outside: true,
-                ux_mode: 'redirect',
-                login_uri: `${window.location.origin}/api/auth/google`,
-            });
-            root.current.replaceChildren();
-            window.google.accounts.id.renderButton(root.current, {
-                type: 'standard',
-                theme: 'outline',
-                size: 'large',
-                shape: 'pill',
-                text: 'continue_with',
-                width: Math.min(360, root.current.clientWidth || 360),
-                logo_alignment: 'left',
-            });
-        }
-
-        if (window.google) render();
-        else {
-            const existing = document.querySelector<HTMLScriptElement>(
-                'script[data-google-identity]',
-            );
-            const script = existing ?? document.createElement('script');
-            if (!existing) {
-                script.src = 'https://accounts.google.com/gsi/client';
-                script.async = true;
-                script.defer = true;
-                script.dataset.googleIdentity = 'true';
-                document.head.append(script);
-            }
-            script.addEventListener('load', render, { once: true });
-            script.addEventListener('error', () => setFailed(true), { once: true });
-        }
-        return () => {
-            cancelled = true;
-        };
-    }, [clientId, invitationToken]);
-
-    if (failed)
-        return (
-            <p className="text-center text-[12px] text-[#7a7f84]">
-                O login com Google está indisponível. Use seu e-mail abaixo.
-            </p>
-        );
-
-    return <div ref={root} className="flex min-h-11 w-full justify-center" />;
+export function GoogleLoginButton({ invitationToken }: { invitationToken?: string }) {
+    const href = invitationToken
+        ? `${GOOGLE_CALLBACK_PATH}?invite=${encodeURIComponent(invitationToken)}`
+        : GOOGLE_CALLBACK_PATH;
+    return (
+        <a
+            href={href}
+            className="flex h-11 w-full items-center justify-center gap-3 rounded-full border border-[#dadce0] bg-white text-[14px] font-medium text-[#3c4043] transition duration-200 hover:border-[#c6cacf] hover:bg-[#f8faff] focus-visible:outline-none focus-visible:shadow-[0_0_0_4px_rgb(46_227_127_/_14%)]"
+        >
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 48">
+                <path
+                    fill="#EA4335"
+                    d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+                />
+                <path
+                    fill="#4285F4"
+                    d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+                />
+                <path
+                    fill="#FBBC05"
+                    d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+                />
+                <path
+                    fill="#34A853"
+                    d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+                />
+            </svg>
+            Continuar com o Google
+        </a>
+    );
 }

@@ -3,21 +3,64 @@ import { NextResponse } from 'next/server';
 import { forwardedClientIp } from '@/lib/api/client-ip';
 import { astroApiUrl } from '@/lib/api/config';
 import type { ApiEnvelope, ProblemDetails, SessionData } from '@/lib/api/types';
-import { authenticatedRedirect } from '@/lib/auth/session';
+import {
+    GOOGLE_CALLBACK_PATH,
+    GOOGLE_OAUTH_CLIENT_ID,
+    GOOGLE_STATE_COOKIE,
+} from '@/lib/auth/google';
+import { applySessionCookies } from '@/lib/auth/session';
 import { TERMS_VERSION } from '@/lib/legal/terms';
 
+interface GoogleFlowState {
+    state: string;
+    nonce: string;
+    invite?: string;
+}
+
+/** Início: gera state/nonce, guarda num cookie curto e manda o navegador ao Google. */
+export function GET(request: Request) {
+    const url = new URL(request.url);
+    const invite = url.searchParams.get('invite')?.trim().slice(0, 512) || undefined;
+    const flow: GoogleFlowState = {
+        state: randomToken(),
+        nonce: randomToken(),
+        ...(invite ? { invite } : {}),
+    };
+    const google = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+    google.search = new URLSearchParams({
+        client_id: GOOGLE_OAUTH_CLIENT_ID,
+        redirect_uri: `${url.origin}${GOOGLE_CALLBACK_PATH}`,
+        response_type: 'id_token',
+        response_mode: 'form_post',
+        scope: 'openid email profile',
+        state: flow.state,
+        nonce: flow.nonce,
+        prompt: 'select_account',
+    }).toString();
+    const response = NextResponse.redirect(google, 303);
+    // SameSite=None: o retorno do Google é um POST cross-site e precisa levar este cookie.
+    response.cookies.set(GOOGLE_STATE_COOKIE, encodeFlow(flow), {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'none',
+        path: GOOGLE_CALLBACK_PATH,
+        maxAge: 600,
+    });
+    return response;
+}
+
+/** Retorno: o Google faz POST (form_post) com id_token + state. */
 export async function POST(request: Request) {
     const form = await request.formData();
-    // Proteção anti-forgery do Google (double submit do g_csrf_token) no modo redirect.
-    const csrfCookie = getCookie(request.headers.get('cookie') ?? '', 'g_csrf_token');
-    const csrfBody = String(form.get('g_csrf_token') ?? '');
-    if (csrfCookie === '' || csrfBody === '' || csrfCookie !== csrfBody)
+    const flow = decodeFlow(getCookie(request.headers.get('cookie') ?? '', GOOGLE_STATE_COOKIE));
+    if (form.get('error') !== null) return googleError(request, 'Login com Google cancelado.');
+    const state = String(form.get('state') ?? '');
+    const credential = String(form.get('id_token') ?? '');
+    if (flow === undefined || state === '' || state !== flow.state)
+        return googleError(request, 'Sua sessão de login expirou. Tente novamente.');
+    if (credential.length < 100 || tokenNonce(credential) !== flow.nonce)
         return googleError(request, 'Resposta inválida do Google.');
-    const credential = String(form.get('credential') ?? '');
-    const invitationToken =
-        String(form.get('invitationToken') ?? '').trim() ||
-        getCookie(request.headers.get('cookie') ?? '', 'astro_google_invite');
-    if (credential.length < 100) return googleError(request, 'Resposta inválida do Google.');
+    const invitationToken = flow.invite;
 
     try {
         const response = await fetch(`${astroApiUrl()}/api/v1/auth/google`, {
@@ -54,10 +97,25 @@ export async function POST(request: Request) {
                 : session.organization === undefined
                   ? '/admin'
                   : '/dashboard';
-        return authenticatedRedirect(request, session, destination, true);
+        return sameSiteRedirect(destination, session);
     } catch {
         return googleError(request, 'O login com Google está indisponível no momento.');
     }
+}
+
+/**
+ * Os cookies de sessão são SameSite=Strict. Um 303 direto daqui manteria a navegação
+ * "cross-site" (ela começou no Google) e o /dashboard chegaria sem cookies, voltando ao
+ * login. Uma página mínima que navega sozinha torna o próximo pedido same-site.
+ */
+function sameSiteRedirect(destination: string, session: SessionData) {
+    const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${destination}"><title>Entrando…</title></head><body style="font-family:system-ui,sans-serif;color:#6a6e73;display:grid;place-items:center;min-height:100vh;margin:0"><p>Entrando no Astro… <a href="${destination}">continuar</a></p></body></html>`;
+    const response = new NextResponse(html, {
+        status: 200,
+        headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
+    });
+    clearFlow(response);
+    return applySessionCookies(response, session, true);
 }
 
 async function acceptInvitation(
@@ -104,5 +162,58 @@ function getCookie(header: string, name: string): string {
 function googleError(request: Request, message: string) {
     const url = new URL('/login', request.url);
     url.searchParams.set('error', message);
-    return NextResponse.redirect(url, 303);
+    return clearFlow(NextResponse.redirect(url, 303));
+}
+
+function clearFlow(response: NextResponse) {
+    response.cookies.set(GOOGLE_STATE_COOKIE, '', {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'none',
+        path: GOOGLE_CALLBACK_PATH,
+        maxAge: 0,
+    });
+    return response;
+}
+
+function randomToken() {
+    const bytes = crypto.getRandomValues(new Uint8Array(24));
+    return base64Url(String.fromCharCode(...bytes));
+}
+
+function base64Url(binary: string) {
+    return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+}
+
+function fromBase64Url(value: string) {
+    const padded = value.replaceAll('-', '+').replaceAll('_', '/');
+    return atob(padded + '='.repeat((4 - (padded.length % 4)) % 4));
+}
+
+function encodeFlow(flow: GoogleFlowState) {
+    return base64Url(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(flow))));
+}
+
+function decodeFlow(raw: string): GoogleFlowState | undefined {
+    if (raw === '') return undefined;
+    try {
+        const flow = JSON.parse(
+            new TextDecoder().decode(
+                Uint8Array.from(fromBase64Url(raw), (char) => char.charCodeAt(0)),
+            ),
+        ) as GoogleFlowState;
+        return typeof flow.state === 'string' && typeof flow.nonce === 'string' ? flow : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+/** Só compara o nonce; a assinatura do id_token é verificada pela API. */
+function tokenNonce(token: string) {
+    try {
+        const payload = JSON.parse(fromBase64Url(token.split('.')[1] ?? '')) as { nonce?: unknown };
+        return typeof payload.nonce === 'string' ? payload.nonce : undefined;
+    } catch {
+        return undefined;
+    }
 }

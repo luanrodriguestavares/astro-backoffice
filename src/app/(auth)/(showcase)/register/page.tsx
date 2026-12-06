@@ -5,7 +5,6 @@ import { redirect } from 'next/navigation';
 import { AuthToast } from '@/components/auth/auth-toast';
 import { GoogleLoginButton } from '@/components/auth/google-login-button';
 import { RegisterForm } from '@/components/auth/register-form';
-import { GOOGLE_OAUTH_CLIENT_ID } from '@/lib/auth/google';
 import { getInvitationPreview } from '@/lib/auth/invitation';
 
 export const metadata: Metadata = { title: 'Criar conta' };
@@ -42,7 +41,7 @@ export default async function RegisterPage({
                 ou continue com o Google
                 <span className="h-px flex-1 bg-[#e6e8eb]" />
             </div>
-            <GoogleLoginButton clientId={GOOGLE_OAUTH_CLIENT_ID} invitationToken={invite} />
+            <GoogleLoginButton invitationToken={invite} />
             <p className="mx-auto mt-2 max-w-sm text-center text-[10.5px] leading-4 text-[#858a8f]">
                 Ao continuar, você concorda com os Termos de Uso e a Política de Privacidade.
             </p>

@@ -7,7 +7,6 @@ import { GoogleLoginButton } from '@/components/auth/google-login-button';
 import { LoginForm } from '@/components/auth/login-form';
 import { PasswordInput } from '@/components/auth/password-input';
 import { Icon, type IconName } from '@/components/ui/icon';
-import { GOOGLE_OAUTH_CLIENT_ID } from '@/lib/auth/google';
 import { LOGIN_EMAIL_COOKIE } from '@/lib/auth/session';
 
 export const metadata: Metadata = { title: 'Entrar' };
@@ -76,7 +75,7 @@ export default async function LoginPage({
                 ou use sua conta Google
                 <span className="h-px flex-1 bg-[#e6e8eb]" />
             </div>
-            <GoogleLoginButton clientId={GOOGLE_OAUTH_CLIENT_ID} invitationToken={invite} />
+            <GoogleLoginButton invitationToken={invite} />
             <p
                 style={{ animationDelay: '220ms' }}
                 className="auth-swap mt-6 text-center text-[13px] text-[#6a6e73]"

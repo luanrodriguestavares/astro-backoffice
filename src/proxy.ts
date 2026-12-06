@@ -46,8 +46,8 @@ export async function proxy(request: NextRequest) {
 
 function protectBffRequest(request: NextRequest) {
     if (['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return NextResponse.next();
-    // O callback do Google Identity Services é um POST cross-site legítimo; a rota
-    // /api/auth/google já aplica a proteção própria do Google (g_csrf_token).
+    // O retorno do Google (form_post) é um POST cross-site legítimo; a rota
+    // /api/auth/google confere o state e o nonce gerados no início do fluxo.
     if (request.nextUrl.pathname === '/api/auth/google') return NextResponse.next();
     if (request.headers.get('sec-fetch-site') === 'cross-site')
         return NextResponse.json({ detail: 'Cross-site request rejected.' }, { status: 403 });
