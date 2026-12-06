@@ -1170,9 +1170,15 @@ html:not(.dashboard-dark) .dashboard-theme-switch-moon {
 :is(.dashboard-dark, .astro-sidebar, .admin-sidebar) .glass-popover .border-border {
     border-color: rgb(255 255 255 / 12%) !important;
 }
+/*
+ * Hover só no item clicável mais externo (linha do menu/opção). Antes valia para qualquer
+ * descendente: lista, linha, ícone e textos clareavam juntos, em camadas sobrepostas.
+ */
 :is(.dashboard-dark, .astro-sidebar, .admin-sidebar)
     .glass-popover
-    *:hover:not([style*='background']):not(.studio-swatch):not(.product-swatch) {
+    :is(a, button, [role='option'], [role^='menuitem']):not(
+        :is(a, button, [role='option'], [role^='menuitem']) *
+    ):not([style*='background']):not(.studio-swatch):not(.product-swatch):hover {
     background-color: rgb(255 255 255 / 6%) !important;
 }
 

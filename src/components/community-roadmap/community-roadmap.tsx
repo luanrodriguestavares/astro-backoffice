@@ -319,7 +319,7 @@ export function CommunityRoadmap({
                                     </p>
                                 </header>
 
-                                <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1 [scrollbar-color:color-mix(in_srgb,var(--brand)_18%,transparent)_transparent] [scrollbar-width:thin]">
+                                <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-0.5 pb-1 pr-1 pt-1 [scrollbar-color:color-mix(in_srgb,var(--brand)_18%,transparent)_transparent] [scrollbar-width:thin]">
                                     {grouped[stage.id].map((idea) => (
                                         <RoadmapCard
                                             key={idea.id}
@@ -661,15 +661,23 @@ function RoadmapCard({
     onEdit: () => void;
     onLike: () => void;
 }) {
-    // Descrição longa: 4 linhas no quadro e "Ler mais" para abrir o texto inteiro no card.
+    // Descrição longa: 4 linhas no quadro e "Ler mais" abre o texto inteiro animando a altura.
     const descriptionRef = useRef<HTMLParagraphElement>(null);
     const [expanded, setExpanded] = useState(false);
-    const [overflowing, setOverflowing] = useState(false);
+    const [heights, setHeights] = useState<{ collapsed: number; full: number } | null>(null);
     useLayoutEffect(() => {
         const element = descriptionRef.current;
-        if (element === null || expanded) return;
-        setOverflowing(element.scrollHeight > element.clientHeight + 1);
-    }, [idea.description, expanded]);
+        if (element === null) return;
+        const measure = () => {
+            const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight) || 18;
+            setHeights({ collapsed: Math.ceil(lineHeight * 4), full: element.scrollHeight });
+        };
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, [idea.description]);
+    const overflowing = heights !== null && heights.full > heights.collapsed + 1;
     return (
         <article
             draggable={canModerate && !moving}
@@ -697,15 +705,23 @@ function RoadmapCard({
                     </Button>
                 )}
             </div>
-            <p
-                ref={descriptionRef}
-                className={`roadmap-card-text mt-2 whitespace-pre-line break-words text-[11px] leading-[1.65] text-muted ${
-                    expanded ? '' : 'line-clamp-4'
-                }`}
+            <div
+                className="roadmap-card-body mt-2"
+                data-collapsed={overflowing && !expanded}
+                style={
+                    overflowing && heights
+                        ? { height: expanded ? heights.full : heights.collapsed }
+                        : undefined
+                }
             >
-                {idea.description}
-            </p>
-            {(overflowing || expanded) && (
+                <p
+                    ref={descriptionRef}
+                    className="roadmap-card-text whitespace-pre-line break-words text-[11px] leading-[1.65] text-muted"
+                >
+                    {idea.description}
+                </p>
+            </div>
+            {overflowing && (
                 <button
                     type="button"
                     className="roadmap-card-more mt-1.5 text-[10px] font-semibold text-brand-strong hover:underline"
