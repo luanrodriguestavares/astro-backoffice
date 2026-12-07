@@ -3,10 +3,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-import { AdminEmpty } from '@/components/platform-admin/admin-ui';
+import { AdminEmpty, AdminMetric } from '@/components/platform-admin/admin-ui';
 import { Button } from '@/components/ui/button';
+import { CustomSelect } from '@/components/ui/custom-select';
 import { Icon } from '@/components/ui/icon';
+import { Modal, ModalFooter, ModalHeader } from '@/components/ui/modal';
 import { TableActionButton } from '@/components/ui/table-action-button';
+import { showToast } from '@/components/ui/toast';
 
 type Stage = 'novo' | 'conversando' | 'demo' | 'integrando' | 'cliente' | 'perdido';
 
@@ -63,24 +66,27 @@ const CHANNELS = [
     { value: 'other', label: 'Outro' },
 ];
 
-const stageBadgeClass: Record<Stage, string> = {
-    novo: 'bg-slate-500/10 text-slate-600',
-    conversando: 'bg-sky-500/10 text-sky-700',
-    demo: 'bg-indigo-500/10 text-indigo-700',
-    integrando: 'bg-amber-500/15 text-amber-700',
-    cliente: 'bg-emerald-500/15 text-emerald-700',
-    perdido: 'bg-rose-500/10 text-rose-700',
+const toneClass: Record<(typeof STAGES)[number]['tone'], string> = {
+    neutral: 'bg-surface-muted text-muted',
+    info: 'bg-brand-soft text-brand-strong',
+    success: 'bg-success/10 text-success',
+    warning: 'bg-warning/10 text-warning',
+    danger: 'bg-danger/10 text-danger',
 };
 
 function StageBadge({ stage }: { stage: Stage }) {
+    const item = STAGES.find((entry) => entry.value === stage);
     return (
         <span
-            className={`inline-flex min-h-6 items-center rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${stageBadgeClass[stage]}`}
+            className={`inline-flex min-h-6 items-center rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${toneClass[item?.tone ?? 'neutral']}`}
         >
-            {STAGES.find((item) => item.value === stage)?.label ?? stage}
+            {item?.label ?? stage}
         </span>
     );
 }
+
+const inputClass =
+    'h-11 w-full rounded-xl border border-border bg-[var(--control-bg)] px-3.5 text-[13px] font-normal outline-none transition placeholder:text-muted focus:border-brand/70 focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--brand)_14%,transparent)]';
 
 interface Contact {
     id: string;
@@ -125,8 +131,8 @@ function fill(template: string, contact: Contact | null): string {
 export function ProspectingManager() {
     const router = useRouter();
     const [data, setData] = useState<Overview | null>(null);
+    const [loadFailed, setLoadFailed] = useState(false);
     const [pending, setPending] = useState(false);
-    const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
     const [tab, setTab] = useState<'fila' | 'contatos' | 'mensagens'>('fila');
     const [newContact, setNewContact] = useState({
         name: '',
@@ -137,6 +143,8 @@ export function ProspectingManager() {
     const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null);
     const [templatePreview, setTemplatePreview] = useState<string>('');
     const [copied, setCopied] = useState<string | null>(null);
+    const [removing, setRemoving] = useState<Contact | null>(null);
+    const closeRemoval = useCallback(() => setRemoving(null), []);
 
     const load = useCallback(async (): Promise<Overview | null> => {
         const response = await fetch('/api/platform-admin/prospecting/overview');
@@ -153,7 +161,11 @@ export function ProspectingManager() {
     useEffect(() => {
         let active = true;
         void load().then((overview) => {
-            if (!active || overview === null) return;
+            if (!active) return;
+            if (overview === null) {
+                setLoadFailed(true);
+                return;
+            }
             setData(overview);
             setSelectedTemplate(overview.templates[0] ?? null);
         });
@@ -164,25 +176,29 @@ export function ProspectingManager() {
 
     async function mutate(path: string, method: string, body?: unknown) {
         setPending(true);
-        setNotice(null);
         try {
             const response = await fetch(`/api/platform-admin/prospecting${path}`, {
                 method,
                 ...(body === undefined ? {} : { body: JSON.stringify(body) }),
                 headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
             });
-            const payload = (await response.json()) as { detail?: string };
+            const payload = (await response.json().catch(() => ({}))) as { detail?: string };
             if (!response.ok) {
-                setNotice({
+                showToast({
                     tone: 'error',
-                    text: payload.detail ?? 'Não foi possível concluir a ação.',
+                    description: payload.detail ?? 'Não foi possível concluir a ação.',
                 });
                 return false;
             }
             const overview = await load();
             if (overview !== null) {
                 setData(overview);
-                setSelectedTemplate((current) => current ?? overview.templates[0] ?? null);
+                setSelectedTemplate(
+                    (current) =>
+                        overview.templates.find((template) => template.id === current?.id) ??
+                        overview.templates[0] ??
+                        null,
+                );
             }
             router.refresh();
             return true;
@@ -191,141 +207,128 @@ export function ProspectingManager() {
         }
     }
 
-    async function copyTemplate(template: Template, contact: Contact | null) {
-        const text = fill(template.body, contact);
+    async function copyTemplate(template: Template, contact: Contact | null, text?: string) {
         try {
-            await navigator.clipboard.writeText(text);
+            await navigator.clipboard.writeText(text ?? fill(template.body, contact));
             setCopied(`${template.id}:${contact?.id ?? 'nada'}`);
             window.setTimeout(() => setCopied(null), 2000);
         } catch {
-            setNotice({
+            showToast({
                 tone: 'error',
-                text: 'Não consegui copiar. Selecione o texto manualmente.',
+                description: 'Não consegui copiar. Selecione o texto manualmente.',
             });
         }
     }
 
     if (data === null) {
-        return (
-            <div className="flex items-center gap-3 p-8 text-sm text-muted-foreground">
-                <span className="loader" /> Carregando sua lista…
-            </div>
-        );
+        if (loadFailed)
+            return (
+                <section className="glass-panel rounded-[24px]">
+                    <AdminEmpty
+                        title="Não foi possível carregar a lista"
+                        description="Recarregue a página em instantes."
+                    />
+                </section>
+            );
+        return <ProspectingSkeleton />;
     }
 
-    const stageLabel = (stage: Stage) =>
-        STAGES.find((item) => item.value === stage)?.label ?? stage;
     const dueIds = new Set(data.dueToday.map((contact) => contact.id));
+    const editingBody = templatePreview || (selectedTemplate?.body ?? '');
 
     return (
         <div className="space-y-6">
-            {notice !== null && (
-                <div
-                    className={`rounded-md border px-4 py-3 text-sm ${
-                        notice.tone === 'success'
-                            ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700'
-                            : 'border-red-500/30 bg-red-500/10 text-red-700'
-                    }`}
-                >
-                    {notice.text}
-                </div>
-            )}
-
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {[
-                    {
-                        label: 'Falar hoje',
-                        value: data.metrics.dueTodayCount,
-                        dot: 'bg-amber-500',
-                    },
-                    {
-                        label: 'Conversando',
-                        value: data.metrics.byStage.conversando + data.metrics.byStage.demo,
-                        dot: 'bg-sky-500',
-                    },
-                    {
-                        label: 'Integrando',
-                        value: data.metrics.byStage.integrando,
-                        dot: 'bg-violet-500',
-                    },
-                    {
-                        label: 'Clientes',
-                        value: data.metrics.byStage.cliente,
-                        dot: 'bg-emerald-500',
-                    },
-                ].map((card) => (
-                    <div key={card.label} className="rounded-xl border bg-surface/60 p-4">
-                        <div className="flex items-center gap-2">
-                            <span className={`size-1.5 rounded-full ${card.dot}`} />
-                            <p className="text-xs text-muted-foreground">{card.label}</p>
-                        </div>
-                        <p className="mt-1 text-2xl font-semibold tabular-nums">{card.value}</p>
-                    </div>
-                ))}
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                <AdminMetric
+                    label="Falar hoje"
+                    value={data.metrics.dueTodayCount}
+                    detail="Contatos com toque previsto até hoje"
+                    icon="clock"
+                    tone="warning"
+                />
+                <AdminMetric
+                    label="Conversando"
+                    value={data.metrics.byStage.conversando + data.metrics.byStage.demo}
+                    detail="Inclui quem viu a demonstração"
+                    icon="message"
+                />
+                <AdminMetric
+                    label="Integrando"
+                    value={data.metrics.byStage.integrando}
+                    detail="Aceitaram a oferta"
+                    icon="bolt"
+                />
+                <AdminMetric
+                    label="Clientes"
+                    value={data.metrics.byStage.cliente}
+                    detail="Primeira venda pelo Astro"
+                    icon="check"
+                    tone="success"
+                />
             </div>
 
-            <div className="flex gap-2">
-                {(['fila', 'contatos', 'mensagens'] as const).map((item) => (
+            <nav className="ui-tabs" aria-label="Seções da prospecção">
+                {(
+                    [
+                        ['fila', 'Fila de hoje', data.metrics.dueTodayCount],
+                        ['contatos', 'Contatos', data.contacts.length],
+                        ['mensagens', 'Mensagens prontas', data.templates.length],
+                    ] as const
+                ).map(([value, label, total]) => (
                     <Button
-                        key={item}
-                        variant={tab === item ? 'primary' : 'secondary'}
-                        onClick={() => setTab(item)}
+                        key={value}
+                        type="button"
+                        data-active={tab === value}
+                        aria-pressed={tab === value}
+                        onClick={() => setTab(value)}
+                        className="ui-tab flex items-center gap-2 px-4 py-3 text-[13px] font-semibold"
                     >
-                        {item === 'fila'
-                            ? `Fila de hoje (${data.metrics.dueTodayCount})`
-                            : item === 'contatos'
-                              ? `Contatos (${data.contacts.length})`
-                              : `Mensagens prontas (${data.templates.length})`}
+                        {label}
+                        <span className="tabular-nums opacity-60">{total}</span>
                     </Button>
                 ))}
-            </div>
+            </nav>
 
             {tab === 'fila' && (
                 <section className="space-y-3">
                     {data.dueToday.length === 0 ? (
-                        <AdminEmpty
-                            title="Nada para hoje 🎉"
-                            description="Todo mundo da lista já recebeu um toque. Adicione novos contatos para manter o ritmo."
-                        />
+                        <div className="glass-panel rounded-[24px]">
+                            <AdminEmpty
+                                title="Nada para hoje 🎉"
+                                description="Todo mundo da lista já recebeu um toque. Adicione novos contatos para manter o ritmo."
+                            />
+                        </div>
                     ) : (
                         data.dueToday.map((contact) => (
-                            <div key={contact.id} className="rounded-lg border p-4 space-y-2">
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <span className="font-medium">{contact.name}</span>
-                                    <span className="inline-flex min-h-6 items-center rounded-full bg-muted px-2.5 py-1 text-[10px] font-semibold">
-                                        {stageLabel(contact.stage)}
-                                    </span>
-                                    {contact.handle !== null && (
-                                        <span className="text-xs text-muted-foreground">
-                                            {contact.handle}
-                                        </span>
-                                    )}
-                                </div>
-                                {contact.productNote !== null && (
-                                    <p className="text-sm text-muted-foreground">
-                                        Produto: {contact.productNote}
-                                    </p>
-                                )}
-                                <div className="flex flex-wrap gap-2 pt-1">
-                                    {data.templates.map((template) => (
-                                        <TableActionButton
-                                            key={template.id}
-                                            label={
-                                                copied === `${template.id}:${contact.id}`
-                                                    ? 'Copiado!'
-                                                    : `Copiar: ${template.touchLabel}`
-                                            }
-                                            icon={
-                                                copied === `${template.id}:${contact.id}`
-                                                    ? 'check'
-                                                    : 'copy'
-                                            }
-                                            onClick={() => void copyTemplate(template, contact)}
-                                        />
-                                    ))}
-                                    <TableActionButton
-                                        label="Já falei com ele(a)"
-                                        icon="check"
+                            <article
+                                key={contact.id}
+                                className="glass-panel space-y-3 rounded-[22px] p-5"
+                            >
+                                <ContactHeading contact={contact} />
+                                <div className="flex flex-wrap gap-2">
+                                    {data.templates.map((template) => {
+                                        const done = copied === `${template.id}:${contact.id}`;
+                                        return (
+                                            <Button
+                                                key={template.id}
+                                                type="button"
+                                                variant="secondary"
+                                                className="!h-9 !px-3.5 !text-[12px]"
+                                                onClick={() => void copyTemplate(template, contact)}
+                                            >
+                                                <Icon
+                                                    name={done ? 'check' : 'copy'}
+                                                    className="size-3.5"
+                                                />
+                                                {done ? 'Copiado!' : template.touchLabel}
+                                            </Button>
+                                        );
+                                    })}
+                                    <Button
+                                        type="button"
+                                        variant="primary"
+                                        className="!h-9 !px-4 !text-[12px]"
+                                        disabled={pending}
                                         onClick={async () => {
                                             const ok = await mutate(
                                                 `/contacts/${contact.id}`,
@@ -339,14 +342,17 @@ export function ProspectingManager() {
                                                 },
                                             );
                                             if (ok)
-                                                setNotice({
+                                                showToast({
                                                     tone: 'success',
-                                                    text: `Toque registrado em ${contact.name}. Defina a próxima data no card dele, na aba Contatos.`,
+                                                    description: `Toque registrado em ${contact.name}. Defina a próxima data na aba Contatos.`,
                                                 });
                                         }}
-                                    />
+                                    >
+                                        <Icon name="check" className="size-3.5" />
+                                        Já falei
+                                    </Button>
                                 </div>
-                            </div>
+                            </article>
                         ))
                     )}
                 </section>
@@ -355,7 +361,7 @@ export function ProspectingManager() {
             {tab === 'contatos' && (
                 <section className="space-y-4">
                     <form
-                        className="rounded-lg border p-4 grid gap-3 sm:grid-cols-[1.2fr_1.4fr_0.8fr_auto] items-end"
+                        className="glass-panel grid items-end gap-3 rounded-[22px] p-5 sm:grid-cols-2 xl:grid-cols-[1.1fr_1.3fr_0.8fr_1.2fr_auto]"
                         onSubmit={async (event) => {
                             event.preventDefault();
                             const ok = await mutate('/contacts', 'POST', {
@@ -366,9 +372,9 @@ export function ProspectingManager() {
                                 stage: 'novo',
                             });
                             if (ok) {
-                                setNotice({
+                                showToast({
                                     tone: 'success',
-                                    text: `${newContact.name} adicionado à lista.`,
+                                    description: `${newContact.name} adicionado à lista.`,
                                 });
                                 setNewContact({
                                     name: '',
@@ -379,11 +385,11 @@ export function ProspectingManager() {
                             }
                         }}
                     >
-                        <label className="text-xs font-medium">
+                        <label className="block text-[12px] font-semibold">
                             Nome
                             <input
                                 required
-                                className="mt-1 h-[38px] w-full rounded-md border bg-transparent px-3 py-2 text-sm"
+                                className={`mt-1.5 ${inputClass}`}
                                 value={newContact.name}
                                 onChange={(event) =>
                                     setNewContact({ ...newContact, name: event.target.value })
@@ -391,10 +397,10 @@ export function ProspectingManager() {
                                 placeholder="Nome da pessoa"
                             />
                         </label>
-                        <label className="text-xs font-medium">
+                        <label className="block text-[12px] font-semibold">
                             Onde encontrar (link ou @)
                             <input
-                                className="mt-1 h-[38px] w-full rounded-md border bg-transparent px-3 py-2 text-sm"
+                                className={`mt-1.5 ${inputClass}`}
                                 value={newContact.handle}
                                 onChange={(event) =>
                                     setNewContact({ ...newContact, handle: event.target.value })
@@ -402,141 +408,171 @@ export function ProspectingManager() {
                                 placeholder="linkedin.com/in/…"
                             />
                         </label>
-                        <label className="text-xs font-medium">
+                        <div className="text-[12px] font-semibold">
                             Canal
-                            <select
-                                className="mt-1 h-[38px] w-full rounded-md border bg-transparent px-3 py-2 text-sm"
-                                value={newContact.channel}
+                            <div className="mt-1.5">
+                                <CustomSelect
+                                    name="channel"
+                                    value={newContact.channel}
+                                    options={CHANNELS}
+                                    onValueChange={(channel) =>
+                                        setNewContact({ ...newContact, channel })
+                                    }
+                                />
+                            </div>
+                        </div>
+                        <label className="block text-[12px] font-semibold">
+                            Produto (opcional)
+                            <input
+                                className={`mt-1.5 ${inputClass}`}
+                                value={newContact.productNote}
                                 onChange={(event) =>
-                                    setNewContact({ ...newContact, channel: event.target.value })
+                                    setNewContact({
+                                        ...newContact,
+                                        productNote: event.target.value,
+                                    })
                                 }
-                            >
-                                {CHANNELS.map((channel) => (
-                                    <option key={channel.value} value={channel.value}>
-                                        {channel.label}
-                                    </option>
-                                ))}
-                            </select>
+                                placeholder="Ex.: curso de inglês"
+                            />
                         </label>
-                        <Button variant="primary" className="h-[38px]" disabled={pending}>
+                        <Button type="submit" variant="primary" disabled={pending}>
+                            <Icon name="plus" className="size-4" />
                             Adicionar
                         </Button>
                     </form>
 
-                    <div className="space-y-3">
-                        {data.contacts.map((contact) => (
-                            <div
-                                key={contact.id}
-                                className={`rounded-lg border p-4 space-y-2 ${
-                                    dueIds.has(contact.id) ? 'border-amber-500/50' : ''
-                                }`}
-                            >
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <span className="font-medium">{contact.name}</span>
-                                        <StageBadge stage={contact.stage} />
-                                        {dueIds.has(contact.id) && (
-                                            <span className="inline-flex min-h-6 items-center rounded-full bg-amber-500/15 px-2.5 py-1 text-[10px] font-semibold text-amber-700">
-                                                Falar hoje
-                                            </span>
-                                        )}
-                                    </div>
-                                    <TableActionButton
-                                        label="Remover"
-                                        icon="trash"
-                                        onClick={async () => {
-                                            if (
-                                                !window.confirm(`Remover ${contact.name} da lista?`)
-                                            )
-                                                return;
-                                            await mutate(`/contacts/${contact.id}`, 'DELETE');
-                                        }}
-                                    />
-                                </div>
-                                <div className="flex flex-wrap items-center gap-3 text-sm">
-                                    <select
-                                        aria-label={`Etapa de ${contact.name}`}
-                                        className="rounded-md border bg-transparent px-2 py-1.5 text-xs"
-                                        value={contact.stage}
-                                        onChange={async (event) => {
-                                            await mutate(`/contacts/${contact.id}`, 'PATCH', {
-                                                stage: event.target.value,
-                                            });
-                                        }}
+                    {data.contacts.length === 0 ? (
+                        <div className="glass-panel rounded-[24px]">
+                            <AdminEmpty
+                                title="Nenhum contato ainda"
+                                description="Adicione a primeira pessoa no formulário acima."
+                            />
+                        </div>
+                    ) : (
+                        <div className="grid gap-3 lg:grid-cols-2">
+                            {data.contacts.map((contact) => {
+                                const due = dueIds.has(contact.id);
+                                const help = STAGES.find(
+                                    (stage) => stage.value === contact.stage,
+                                )?.help;
+                                return (
+                                    <article
+                                        key={contact.id}
+                                        className={`glass-panel space-y-4 rounded-[22px] p-5 ${due ? 'ring-1 ring-warning/40' : ''}`}
                                     >
-                                        {STAGES.map((stage) => (
-                                            <option key={stage.value} value={stage.value}>
-                                                {stage.label}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    <label className="text-xs text-muted-foreground">
-                                        Próximo toque:
-                                        <input
-                                            type="date"
-                                            className="ml-2 rounded-md border bg-transparent px-2 py-1.5 text-xs"
-                                            value={
-                                                contact.nextTouchAt === null
-                                                    ? ''
-                                                    : contact.nextTouchAt.slice(0, 10)
-                                            }
-                                            onChange={async (event) => {
-                                                await mutate(`/contacts/${contact.id}`, 'PATCH', {
-                                                    nextTouchAt: event.target.value
-                                                        ? new Date(
-                                                              `${event.target.value}T12:00:00Z`,
-                                                          ).toISOString()
-                                                        : null,
-                                                });
-                                            }}
-                                        />
-                                    </label>
-                                </div>
-                                {STAGES.find((stage) => stage.value === contact.stage)?.help && (
-                                    <p className="text-xs text-muted-foreground">
-                                        {
-                                            STAGES.find((stage) => stage.value === contact.stage)
-                                                ?.help
-                                        }
-                                    </p>
-                                )}
-                            </div>
-                        ))}
-                    </div>
+                                        <div className="flex items-start justify-between gap-3">
+                                            <ContactHeading contact={contact} due={due} />
+                                            <TableActionButton
+                                                label="Remover"
+                                                icon="trash"
+                                                onClick={() => setRemoving(contact)}
+                                            />
+                                        </div>
+                                        <div className="grid gap-3 sm:grid-cols-2">
+                                            <div className="text-[12px] font-semibold">
+                                                Etapa
+                                                <div className="mt-1.5">
+                                                    <CustomSelect
+                                                        name={`stage_${contact.id}`}
+                                                        value={contact.stage}
+                                                        disabled={pending}
+                                                        options={STAGES.map((stage) => ({
+                                                            value: stage.value,
+                                                            label: stage.label,
+                                                        }))}
+                                                        onValueChange={(stage) =>
+                                                            void mutate(
+                                                                `/contacts/${contact.id}`,
+                                                                'PATCH',
+                                                                { stage },
+                                                            )
+                                                        }
+                                                    />
+                                                </div>
+                                            </div>
+                                            <label className="block text-[12px] font-semibold">
+                                                Próximo toque
+                                                <input
+                                                    type="date"
+                                                    className={`mt-1.5 ${inputClass}`}
+                                                    value={
+                                                        contact.nextTouchAt === null
+                                                            ? ''
+                                                            : contact.nextTouchAt.slice(0, 10)
+                                                    }
+                                                    onChange={(event) =>
+                                                        void mutate(
+                                                            `/contacts/${contact.id}`,
+                                                            'PATCH',
+                                                            {
+                                                                nextTouchAt: event.target.value
+                                                                    ? new Date(
+                                                                          `${event.target.value}T12:00:00Z`,
+                                                                      ).toISOString()
+                                                                    : null,
+                                                            },
+                                                        )
+                                                    }
+                                                />
+                                            </label>
+                                        </div>
+                                        {help && <p className="text-[11px] text-muted">{help}</p>}
+                                    </article>
+                                );
+                            })}
+                        </div>
+                    )}
                 </section>
             )}
 
             {tab === 'mensagens' && (
-                <section className="grid gap-4 lg:grid-cols-[280px_1fr]">
-                    <div className="space-y-2">
-                        {data.templates.map((template) => (
-                            <button
-                                key={template.id}
-                                type="button"
-                                className={`w-full rounded-lg border p-3 text-left text-sm ${
-                                    selectedTemplate?.id === template.id
-                                        ? 'border-indigo-500 bg-indigo-500/5'
-                                        : ''
-                                }`}
-                                onClick={() => {
-                                    setSelectedTemplate(template);
-                                    setTemplatePreview('');
-                                }}
-                            >
-                                <span className="block font-medium">{template.name}</span>
-                                <span className="text-xs text-muted-foreground">
-                                    {template.touchLabel}
-                                </span>
-                            </button>
-                        ))}
+                <section className="grid gap-4 lg:grid-cols-[300px_1fr]">
+                    <div className="glass-panel space-y-1 self-start rounded-[22px] p-2">
+                        {data.templates.map((template) => {
+                            const active = selectedTemplate?.id === template.id;
+                            return (
+                                <button
+                                    key={template.id}
+                                    type="button"
+                                    aria-pressed={active}
+                                    className={`w-full rounded-xl px-3.5 py-3 text-left transition ${
+                                        active
+                                            ? 'bg-surface-muted text-foreground'
+                                            : 'text-muted hover:bg-foreground/[0.04] hover:text-foreground'
+                                    }`}
+                                    onClick={() => {
+                                        setSelectedTemplate(template);
+                                        setTemplatePreview('');
+                                    }}
+                                >
+                                    <span className="block text-[13px] font-semibold">
+                                        {template.name}
+                                    </span>
+                                    <span className="mt-0.5 block text-[11px] text-muted">
+                                        {template.touchLabel}
+                                    </span>
+                                </button>
+                            );
+                        })}
                     </div>
                     {selectedTemplate !== null && (
-                        <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                                <h3 className="font-medium">{selectedTemplate.name}</h3>
+                        <div className="glass-panel space-y-4 rounded-[22px] p-5 sm:p-6">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <h3 className="text-[15px] font-semibold">
+                                        {selectedTemplate.name}
+                                    </h3>
+                                    <p className="mt-0.5 text-[12px] text-muted">
+                                        {selectedTemplate.touchLabel}
+                                    </p>
+                                </div>
                                 <Button
+                                    type="button"
                                     variant="secondary"
-                                    onClick={() => void copyTemplate(selectedTemplate, null)}
+                                    className="!h-10"
+                                    onClick={() =>
+                                        void copyTemplate(selectedTemplate, null, editingBody)
+                                    }
                                 >
                                     <Icon
                                         name={
@@ -544,43 +580,133 @@ export function ProspectingManager() {
                                                 ? 'check'
                                                 : 'copy'
                                         }
+                                        className="size-4"
                                     />
-                                    {copied === `${selectedTemplate.id}:nada'`
+                                    {copied === `${selectedTemplate.id}:nada`
                                         ? 'Copiado!'
                                         : 'Copiar mensagem'}
                                 </Button>
                             </div>
                             <textarea
-                                className="min-h-48 w-full rounded-lg border bg-transparent p-4 text-sm"
-                                value={templatePreview || selectedTemplate.body}
+                                className="min-h-56 w-full resize-y rounded-2xl border border-border bg-[var(--control-bg)] p-4 text-[13px] leading-6 outline-none transition focus:border-brand/70"
+                                value={editingBody}
                                 onChange={(event) => setTemplatePreview(event.target.value)}
                             />
-                            <p className="text-xs text-muted-foreground">
-                                Variáveis: {'{{nome}}'} vira o primeiro nome do contato quando você
-                                copia na aba Fila. Edite o texto acima antes de copiar, se quiser.
-                            </p>
-                            <Button
-                                variant="secondary"
-                                disabled={pending}
-                                onClick={async () => {
-                                    const ok = await mutate(
-                                        `/templates/${selectedTemplate.id}`,
-                                        'PATCH',
-                                        { body: templatePreview || selectedTemplate.body },
-                                    );
-                                    if (ok)
-                                        setNotice({
-                                            tone: 'success',
-                                            text: 'Mensagem salva.',
-                                        });
-                                }}
-                            >
-                                Salvar alterações
-                            </Button>
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <p className="max-w-xl text-[11px] leading-5 text-muted">
+                                    Variáveis: {'{{nome}}'} vira o primeiro nome do contato e{' '}
+                                    {'{{produto}}'} o produto dele quando você copia na Fila de
+                                    hoje.
+                                </p>
+                                <Button
+                                    type="button"
+                                    variant="primary"
+                                    className="!h-10"
+                                    disabled={pending || templatePreview === ''}
+                                    onClick={async () => {
+                                        const ok = await mutate(
+                                            `/templates/${selectedTemplate.id}`,
+                                            'PATCH',
+                                            { body: editingBody },
+                                        );
+                                        if (ok) {
+                                            setTemplatePreview('');
+                                            showToast({
+                                                tone: 'success',
+                                                description: 'Mensagem salva.',
+                                            });
+                                        }
+                                    }}
+                                >
+                                    Salvar alterações
+                                </Button>
+                            </div>
                         </div>
                     )}
                 </section>
             )}
+
+            <Modal
+                open={removing !== null}
+                onClose={closeRemoval}
+                labelledBy="remove-contact-title"
+                maxWidth="max-w-md"
+            >
+                <ModalHeader
+                    eyebrow="Prospecção"
+                    title={`Remover ${removing?.name ?? 'contato'}?`}
+                    description="O contato sai da lista e da fila. Essa ação não pode ser desfeita."
+                    titleId="remove-contact-title"
+                    onClose={closeRemoval}
+                />
+                <ModalFooter>
+                    <Button type="button" variant="secondary" onClick={closeRemoval}>
+                        Manter
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="danger"
+                        disabled={pending}
+                        onClick={async () => {
+                            if (removing === null) return;
+                            const ok = await mutate(`/contacts/${removing.id}`, 'DELETE');
+                            if (ok) setRemoving(null);
+                        }}
+                    >
+                        Remover
+                    </Button>
+                </ModalFooter>
+            </Modal>
+        </div>
+    );
+}
+
+function ContactHeading({ contact, due = false }: { contact: Contact; due?: boolean }) {
+    return (
+        <div className="min-w-0 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[14px] font-semibold">{contact.name}</span>
+                <StageBadge stage={contact.stage} />
+                {due && (
+                    <span className="inline-flex min-h-6 items-center rounded-full bg-warning/10 px-2.5 py-0.5 text-[10px] font-semibold text-warning">
+                        Falar hoje
+                    </span>
+                )}
+            </div>
+            {(contact.handle !== null || contact.productNote !== null) && (
+                <p className="truncate text-[12px] text-muted">
+                    {[
+                        contact.handle,
+                        contact.productNote === null ? null : `Produto: ${contact.productNote}`,
+                    ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                </p>
+            )}
+        </div>
+    );
+}
+
+function ProspectingSkeleton() {
+    return (
+        <div className="page-skeleton space-y-6" role="status" aria-label="Carregando">
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                {[0, 1, 2, 3].map((item) => (
+                    <div key={item} className="glass-panel space-y-3 rounded-[24px] p-5">
+                        <span className="skeleton-block block h-3 w-20 rounded-full" />
+                        <span className="skeleton-block block h-7 w-14 rounded-lg" />
+                        <span className="skeleton-block block h-2.5 w-32 rounded-full" />
+                    </div>
+                ))}
+            </div>
+            <span className="skeleton-block block h-10 w-80 max-w-full rounded-xl" />
+            {[0, 1, 2].map((row) => (
+                <div key={row} className="glass-panel space-y-3 rounded-[22px] p-5">
+                    <span className="skeleton-block block h-3.5 w-48 rounded-full" />
+                    <span className="skeleton-block block h-2.5 w-64 rounded-full" />
+                    <span className="skeleton-block block h-9 w-72 max-w-full rounded-full" />
+                </div>
+            ))}
         </div>
     );
 }
