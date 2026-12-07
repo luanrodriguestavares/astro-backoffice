@@ -91,7 +91,7 @@ export function BlockPicker({
                             type="button"
                             onMouseEnter={() => setActive(index)}
                             onClick={() => onPick(block.type, block.event)}
-                            className={`flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition ${index === active ? 'bg-surface-muted' : ''}`}
+                            className={`flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition ${index === active ? 'block-picker-active' : ''}`}
                         >
                             <span
                                 className={`grid size-7 shrink-0 place-items-center rounded-lg ${block.tone}`}

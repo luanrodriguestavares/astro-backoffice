@@ -1011,3 +1011,39 @@ body.flow-moving-section * {
     border-radius: 999px;
     background: rgb(115 123 119 / 30%);
 }
+
+/*
+ * Botões da barra do canvas seguem as cores da própria barra (o canvas tem superfície própria):
+ * a regra escura global dos botões secundários deixava "Simular" cinza sobre grafite.
+ */
+:is(.dashboard-dark, .astro-dark-portals, :root)
+    .flow-canvas-actions
+    .ui-button[data-variant='secondary'] {
+    border-color: transparent !important;
+    background: transparent !important;
+}
+
+/* A cor do texto só quando o botão não traz a sua (o de avisos usa laranja/vermelho). */
+:is(.dashboard-dark, .astro-dark-portals, :root)
+    .flow-canvas-actions
+    .ui-button[data-variant='secondary']:not([class*='text-warning'], [class*='text-danger']) {
+    color: var(--foreground) !important;
+}
+
+:is(.dashboard-dark, .astro-dark-portals, :root)
+    .flow-canvas-actions
+    .ui-button[data-variant='secondary']:hover {
+    background: color-mix(in srgb, var(--foreground) 7%, transparent) !important;
+}
+
+:is(.dashboard-dark, .astro-dark-portals, :root)
+    .flow-canvas-actions
+    .ui-button[aria-pressed='true'] {
+    background: var(--foreground) !important;
+    color: var(--surface) !important;
+}
+
+/* Item em destaque no seletor de blocos: tom neutro que funciona no popover claro e no escuro. */
+.block-picker-active {
+    background: rgb(127 127 127 / 16%);
+}
