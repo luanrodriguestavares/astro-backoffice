@@ -338,6 +338,34 @@ export function ProspectingManager() {
         return ok;
     }
 
+    function exportContacts(contacts: Contact[]) {
+        const exportedAt = new Date();
+        const contents = JSON.stringify(
+            {
+                schemaVersion: 1,
+                exportedAt: exportedAt.toISOString(),
+                count: contacts.length,
+                contacts,
+            },
+            null,
+            2,
+        );
+        const url = URL.createObjectURL(
+            new Blob([contents], { type: 'application/json;charset=utf-8' }),
+        );
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `astro-prospeccao-${exportedAt.toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        showToast({
+            tone: 'success',
+            description: `${contacts.length} ${contacts.length === 1 ? 'contato exportado' : 'contatos exportados'} em JSON.`,
+        });
+    }
+
     return (
         <>
             <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -437,6 +465,16 @@ export function ProspectingManager() {
                     </div>
                 </div>
                 <div className="flex shrink-0 gap-2">
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={data.contacts.length === 0}
+                        onClick={() => exportContacts(data.contacts)}
+                        className="!h-10 px-4"
+                    >
+                        <Icon name="download" className="size-3.5" />
+                        Exportar JSON
+                    </Button>
                     <Button
                         type="button"
                         variant="secondary"
