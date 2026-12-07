@@ -342,17 +342,18 @@ function SimulationResult({
             <AfterPayment title="Se aprovada" actions={result.afterSuccess} />
             <AfterPayment title="Se recusada" actions={result.afterFailure} />
             <p className="mt-3 border-t border-border pt-3 text-[11px] leading-4 text-muted">
-                {result.end === 'failed'
-                    ? 'Se todos falharem, a venda é recusada.'
-                    : result.end === 'open' && result.attempts.length > 0
-                      ? 'O caminho termina sem uma saída definida.'
-                      : 'Gateways mais baratos e instáveis são reordenados na hora da venda.'}
+                {result.end === 'success'
+                    ? 'A venda termina aprovada.'
+                    : result.end === 'failed'
+                      ? 'Se todos falharem, a venda é recusada.'
+                      : result.end === 'open' && result.attempts.length > 0
+                        ? 'O caminho termina sem uma saída definida.'
+                        : 'Gateways mais baratos e instáveis são reordenados na hora da venda.'}
             </p>
             {result.attempts.length > 0 && (
                 <p className="mt-2 text-[11px] leading-4 text-muted">
-                    A simulação mostra a ordem das tentativas seguindo a saída “falhou” de cada
-                    gateway; ela não cobra nem roda o cenário do AstroTest. Para ver aprovação ou
-                    recusa de verdade, faça uma compra no checkout em sandbox.
+                    O AstroTest segue o cenário configurado (aprova ou recusa). Gateways reais
+                    seguem a saída “falhou” para mostrar a ordem das reservas; nada é cobrado.
                 </p>
             )}
         </section>
