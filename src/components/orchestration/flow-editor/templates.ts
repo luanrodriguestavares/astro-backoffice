@@ -227,6 +227,29 @@ const routingTemplates: readonly RoutingTemplate[] = [
             };
         },
     },
+    {
+        title: 'Se falhar, tenta outro gateway',
+        description:
+            'Cobra no gateway principal; se recusar ou cair, tenta o reserva antes de recusar a venda.',
+        build(primary, backup) {
+            return {
+                nodes: [
+                    simple('trigger', 'trigger'),
+                    { ...gateway('primary_1', primary), name: 'Principal' },
+                    { ...gateway('backup_1', backup), name: 'Reserva' },
+                    simple('success', 'success_1'),
+                    simple('failed', 'failed_1'),
+                ],
+                edges: [
+                    { id: 'e1', source: 'trigger', sourceHandle: 'main', target: 'primary_1' },
+                    { id: 'e2', source: 'primary_1', sourceHandle: 'success', target: 'success_1' },
+                    { id: 'e3', source: 'primary_1', sourceHandle: 'failure', target: 'backup_1' },
+                    { id: 'e4', source: 'backup_1', sourceHandle: 'success', target: 'success_1' },
+                    { id: 'e5', source: 'backup_1', sourceHandle: 'failure', target: 'failed_1' },
+                ],
+            };
+        },
+    },
 ];
 
 const automationTemplates: readonly {

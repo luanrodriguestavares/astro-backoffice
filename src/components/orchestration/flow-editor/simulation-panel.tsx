@@ -348,6 +348,13 @@ function SimulationResult({
                       ? 'O caminho termina sem uma saída definida.'
                       : 'Gateways mais baratos e instáveis são reordenados na hora da venda.'}
             </p>
+            {result.attempts.length > 0 && (
+                <p className="mt-2 text-[11px] leading-4 text-muted">
+                    A simulação mostra a ordem das tentativas seguindo a saída “falhou” de cada
+                    gateway; ela não cobra nem roda o cenário do AstroTest. Para ver aprovação ou
+                    recusa de verdade, faça uma compra no checkout em sandbox.
+                </p>
+            )}
         </section>
     );
 }

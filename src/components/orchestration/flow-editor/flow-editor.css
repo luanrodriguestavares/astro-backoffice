@@ -1038,9 +1038,12 @@ body.flow-moving-section * {
 
 :is(.dashboard-dark, .astro-dark-portals, :root)
     .flow-canvas-actions
-    .ui-button[aria-pressed='true'] {
-    background: var(--foreground) !important;
-    color: var(--surface) !important;
+    .ui-button[data-variant='secondary'][aria-pressed='true']:not(
+        [class*='text-warning'],
+        [class*='text-danger']
+    ) {
+    background: #141414 !important;
+    color: #ffffff !important;
 }
 
 /* Item em destaque no seletor de blocos: tom neutro que funciona no popover claro e no escuro. */
