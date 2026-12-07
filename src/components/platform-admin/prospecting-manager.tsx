@@ -198,6 +198,7 @@ export function ProspectingManager() {
                     headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
                 });
                 const payload = (await response.json().catch(() => ({}))) as {
+                    data?: unknown;
                     detail?: string;
                 };
                 if (!response.ok) {
@@ -210,7 +211,7 @@ export function ProspectingManager() {
                 const overview = await load();
                 if (overview !== null) setData(overview);
                 router.refresh();
-                return true;
+                return payload.data ?? true;
             } finally {
                 setPending(false);
             }
@@ -672,12 +673,24 @@ export function ProspectingManager() {
                     templates={data.templates}
                     pending={pending}
                     onClose={() => setTemplatesOpen(false)}
-                    onSave={async (template, text) => {
-                        const ok = await mutate(`/templates/${template.id}`, 'PATCH', {
-                            body: text,
+                    onSave={async (id, draft) => {
+                        const result = await mutate(
+                            id === null ? '/templates' : `/templates/${id}`,
+                            id === null ? 'POST' : 'PATCH',
+                            draft,
+                        );
+                        if (result === false) return null;
+                        showToast({
+                            tone: 'success',
+                            description: id === null ? 'Mensagem criada.' : 'Mensagem salva.',
                         });
-                        if (ok) showToast({ tone: 'success', description: 'Mensagem salva.' });
-                        return ok;
+                        return (result as { id?: string }).id ?? id;
+                    }}
+                    onRemove={async (id) => {
+                        const result = await mutate(`/templates/${id}`, 'DELETE');
+                        if (result !== false)
+                            showToast({ tone: 'success', description: 'Mensagem excluída.' });
+                        return result !== false;
                     }}
                 />
             )}
@@ -914,32 +927,77 @@ function MessageModal({
     );
 }
 
+interface TemplateDraft {
+    name: string;
+    channel: string;
+    touch: Template['touch'];
+    body: string;
+}
+
+const TOUCHES: { value: Template['touch']; label: string }[] = [
+    { value: 'd0', label: 'Primeiro contato (dia 0)' },
+    { value: 'd3', label: 'Follow-up (dia 3)' },
+    { value: 'd7', label: 'Follow-up (dia 7)' },
+    { value: 'd14', label: 'Último toque (dia 14)' },
+];
+
+const TEMPLATE_CHANNELS = CHANNELS.filter((channel) => channel.value !== 'referral');
+
+const blankTemplate: TemplateDraft = { name: '', channel: 'linkedin', touch: 'd0', body: '' };
+
+function templateDraft(template: Template | undefined): TemplateDraft {
+    if (template === undefined) return blankTemplate;
+    return {
+        name: template.name,
+        channel: template.channel,
+        touch: template.touch,
+        body: template.body,
+    };
+}
+
 function TemplatesModal({
     templates,
     pending,
     onClose,
     onSave,
+    onRemove,
 }: {
     templates: Template[];
     pending: boolean;
     onClose(): void;
-    onSave(template: Template, text: string): Promise<boolean>;
+    onSave(id: string | null, draft: TemplateDraft): Promise<string | null>;
+    onRemove(id: string): Promise<boolean>;
 }) {
-    const [selectedId, setSelectedId] = useState(templates[0]?.id ?? '');
+    // null = criando uma mensagem nova (também quando ainda não há nenhuma).
+    const [selectedId, setSelectedId] = useState<string | null>(templates[0]?.id ?? null);
     const selected = templates.find((item) => item.id === selectedId);
-    const [text, setText] = useState(selected?.body ?? '');
-    const dirty = selected !== undefined && text !== selected.body;
+    const [draft, setDraft] = useState<TemplateDraft>(templateDraft(selected));
+    const [confirmRemove, setConfirmRemove] = useState(false);
+    const original = templateDraft(selected);
+    const dirty = (Object.keys(draft) as (keyof TemplateDraft)[]).some(
+        (key) => draft[key] !== original[key],
+    );
+    const valid = draft.name.trim() !== '' && draft.body.trim() !== '';
+    const set = (change: Partial<TemplateDraft>) =>
+        setDraft((current) => ({ ...current, ...change }));
+
+    function select(id: string | null) {
+        setSelectedId(id);
+        setDraft(templateDraft(templates.find((item) => item.id === id)));
+        setConfirmRemove(false);
+    }
+
     return (
-        <Modal open onClose={onClose} labelledBy="templates-modal-title" maxWidth="max-w-4xl">
+        <Modal open onClose={onClose} labelledBy="templates-modal-title" maxWidth="max-w-5xl">
             <ModalHeader
                 eyebrow="Prospecção"
                 title="Mensagens prontas"
-                description="Textos usados para copiar na hora de falar com cada contato."
+                description="Abordagens salvas para copiar na hora de falar com cada contato."
                 titleId="templates-modal-title"
                 onClose={onClose}
             />
             <ModalBody>
-                <div className="grid gap-4 md:grid-cols-[240px_1fr]">
+                <div className="grid gap-5 md:grid-cols-[250px_1fr]">
                     <div className="space-y-1">
                         {templates.map((template) => {
                             const active = template.id === selectedId;
@@ -948,33 +1006,79 @@ function TemplatesModal({
                                     key={template.id}
                                     type="button"
                                     aria-pressed={active}
-                                    onClick={() => {
-                                        setSelectedId(template.id);
-                                        setText(template.body);
-                                    }}
+                                    onClick={() => select(template.id)}
                                     className={`w-full rounded-xl px-3.5 py-3 text-left transition ${
                                         active
                                             ? 'bg-surface-muted text-foreground'
                                             : 'text-muted hover:bg-foreground/[0.04] hover:text-foreground'
                                     }`}
                                 >
-                                    <span className="block text-[13px] font-semibold">
+                                    <span className="block truncate text-[13px] font-semibold">
                                         {template.name}
                                     </span>
                                     <span className="mt-0.5 block text-[11px] text-muted">
-                                        {template.touchLabel}
+                                        {template.touchLabel} · {channelLabel(template.channel)}
                                     </span>
                                 </button>
                             );
                         })}
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            aria-pressed={selectedId === null}
+                            onClick={() => select(null)}
+                            className={`!h-11 w-full !justify-start border border-dashed border-border !px-3.5 ${selectedId === null ? 'bg-surface-muted text-foreground' : ''}`}
+                        >
+                            <Icon name="plus" className="size-3.5" />
+                            Nova mensagem
+                        </Button>
                     </div>
-                    <div className="space-y-2">
-                        <textarea
-                            aria-label="Texto da mensagem pronta"
-                            className="min-h-64 w-full resize-y rounded-2xl border border-border bg-[var(--control-bg)] p-4 text-[13px] leading-6 outline-none transition focus:border-brand/70"
-                            value={text}
-                            onChange={(event) => setText(event.target.value)}
-                        />
+                    <div className="space-y-4">
+                        <div className="grid gap-4 sm:grid-cols-[1.4fr_1fr_0.8fr]">
+                            <label className="block text-[13px] font-semibold">
+                                Nome da abordagem
+                                <input
+                                    maxLength={160}
+                                    className={`mt-2 ${inputClass}`}
+                                    value={draft.name}
+                                    onChange={(event) => set({ name: event.target.value })}
+                                    placeholder="Ex.: Primeiro contato via ListaMRR"
+                                />
+                            </label>
+                            <div className="text-[13px] font-semibold">
+                                Momento
+                                <div className="mt-2">
+                                    <CustomSelect
+                                        name="template-touch"
+                                        value={draft.touch}
+                                        options={TOUCHES}
+                                        onValueChange={(touch) =>
+                                            set({ touch: touch as Template['touch'] })
+                                        }
+                                    />
+                                </div>
+                            </div>
+                            <div className="text-[13px] font-semibold">
+                                Canal
+                                <div className="mt-2">
+                                    <CustomSelect
+                                        name="template-channel"
+                                        value={draft.channel}
+                                        options={TEMPLATE_CHANNELS}
+                                        onValueChange={(channel) => set({ channel })}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                        <label className="block text-[13px] font-semibold">
+                            Mensagem
+                            <textarea
+                                className="mt-2 min-h-64 w-full resize-y rounded-2xl border border-border bg-[var(--control-bg)] p-4 text-[13px] font-normal leading-6 outline-none transition focus:border-brand/70"
+                                value={draft.body}
+                                onChange={(event) => set({ body: event.target.value })}
+                                placeholder="Oi {{nome}}, tudo bem? Vi o {{produto}}…"
+                            />
+                        </label>
                         <p className="text-[11px] leading-5 text-muted">
                             Variáveis: {'{{nome}}'} vira o primeiro nome do contato e{' '}
                             {'{{produto}}'} o produto dele.
@@ -983,17 +1087,51 @@ function TemplatesModal({
                 </div>
             </ModalBody>
             <ModalFooter>
+                {selected !== undefined && (
+                    <Button
+                        type="button"
+                        variant="danger"
+                        disabled={pending}
+                        className="mr-auto h-11 rounded-xl px-4"
+                        onClick={async () => {
+                            if (!confirmRemove) {
+                                setConfirmRemove(true);
+                                return;
+                            }
+                            if (await onRemove(selected.id)) {
+                                const next = templates.find((item) => item.id !== selected.id);
+                                setSelectedId(next?.id ?? null);
+                                setDraft(templateDraft(next));
+                                setConfirmRemove(false);
+                            }
+                        }}
+                    >
+                        <Icon name="trash" className="size-3.5" />
+                        {confirmRemove ? 'Confirmar exclusão' : 'Excluir'}
+                    </Button>
+                )}
                 <Button type="button" variant="secondary" onClick={onClose}>
                     Fechar
                 </Button>
                 <Button
                     type="button"
                     variant="primary"
-                    disabled={pending || !dirty || text.trim() === ''}
-                    onClick={() => selected && void onSave(selected, text)}
+                    disabled={pending || !dirty || !valid}
+                    title={!valid ? 'Preencha o nome e a mensagem' : undefined}
+                    onClick={async () => {
+                        const id = await onSave(selectedId, {
+                            ...draft,
+                            name: draft.name.trim(),
+                        });
+                        if (id !== null) setSelectedId(id);
+                    }}
                     className="px-6"
                 >
-                    {pending ? 'Salvando...' : 'Salvar mensagem'}
+                    {pending
+                        ? 'Salvando...'
+                        : selectedId === null
+                          ? 'Criar mensagem'
+                          : 'Salvar mensagem'}
                 </Button>
             </ModalFooter>
         </Modal>
