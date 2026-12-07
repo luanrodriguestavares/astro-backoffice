@@ -29,7 +29,10 @@ export async function proxy(request: NextRequest) {
             });
             if (refresh.ok) {
                 const payload = (await refresh.json()) as ApiEnvelope<SessionData>;
-                return applySessionCookies(NextResponse.next(), payload.data);
+                // O refresh token é rotacionado pela API. Continuar a mesma renderização faria os
+                // Server Components enxergarem os cookies antigos e tentarem reutilizar esse token,
+                // derrubando a sessão. Recarregue a própria URL uma vez com os cookies renovados.
+                return applySessionCookies(NextResponse.redirect(request.nextUrl), payload.data);
             }
         } catch {
             // The login redirect below is the safe fallback when refresh is unavailable.
