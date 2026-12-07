@@ -160,7 +160,8 @@ export function ProspectingManager() {
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(20);
     const [editing, setEditing] = useState<Contact | 'new' | null>(null);
-    const [removing, setRemoving] = useState<Contact | null>(null);
+    const [removing, setRemoving] = useState<Contact[] | null>(null);
+    const [selected, setSelected] = useState<Set<string>>(new Set());
     const [messaging, setMessaging] = useState<Contact | null>(null);
     const [templatesOpen, setTemplatesOpen] = useState(false);
 
@@ -219,6 +220,44 @@ export function ProspectingManager() {
         [load, router],
     );
 
+    /** Aplica a mesma ação a vários contatos e recarrega a lista uma vez só. */
+    const batch = useCallback(
+        async (ids: string[], method: 'PATCH' | 'DELETE', body?: unknown) => {
+            setPending(true);
+            try {
+                const results = await Promise.all(
+                    ids.map((id) =>
+                        fetch(`/api/platform-admin/prospecting/contacts/${id}`, {
+                            method,
+                            ...(body === undefined
+                                ? {}
+                                : {
+                                      body: JSON.stringify(body),
+                                      headers: { 'Content-Type': 'application/json' },
+                                  }),
+                        }).then(
+                            (response) => response.ok,
+                            () => false,
+                        ),
+                    ),
+                );
+                const overview = await load();
+                if (overview !== null) setData(overview);
+                router.refresh();
+                const failed = results.filter((ok) => !ok).length;
+                if (failed > 0)
+                    showToast({
+                        tone: 'error',
+                        description: `${failed} de ${ids.length} contatos não foram atualizados.`,
+                    });
+                return failed === 0;
+            } finally {
+                setPending(false);
+            }
+        },
+        [load, router],
+    );
+
     const dueIds = useMemo(
         () => new Set(data?.dueToday.map((contact) => contact.id) ?? []),
         [data],
@@ -239,6 +278,8 @@ export function ProspectingManager() {
         });
     }, [data, dueIds, filter, query]);
     const pageCount = Math.max(1, Math.ceil(visible.length / pageSize));
+    // Seleção vale só para contatos que ainda existem na lista filtrada.
+    const selectedIds = visible.filter((contact) => selected.has(contact.id)).map((c) => c.id);
     const currentPage = Math.min(page, pageCount);
     const paged = visible.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
@@ -253,6 +294,35 @@ export function ProspectingManager() {
                 </section>
             );
         return <ProspectingSkeleton />;
+    }
+
+    const pageIds = paged.map((contact) => contact.id);
+    const allPageSelected = pageIds.length > 0 && pageIds.every((id) => selected.has(id));
+    function toggle(id: string) {
+        setSelected((current) => {
+            const next = new Set(current);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            return next;
+        });
+    }
+    function togglePage() {
+        setSelected((current) => {
+            const next = new Set(current);
+            for (const id of pageIds) {
+                if (allPageSelected) next.delete(id);
+                else next.add(id);
+            }
+            return next;
+        });
+    }
+    async function bulkUpdate(body: Record<string, unknown>, message: string) {
+        const count = selectedIds.length;
+        if (await batch(selectedIds, 'PATCH', body))
+            showToast({
+                tone: 'success',
+                description: `${message} em ${count} ${count === 1 ? 'contato' : 'contatos'}.`,
+            });
     }
 
     async function registerTouch(contact: Contact) {
@@ -411,19 +481,54 @@ export function ProspectingManager() {
                 </section>
             ) : (
                 <section className="product-table glass-panel overflow-hidden rounded-[28px]">
-                    <div className="flex items-center justify-between gap-4 border-b border-white/65 px-5 py-5 sm:px-6">
-                        <div>
-                            <h2 className="text-sm font-semibold tracking-[-0.02em]">
-                                Contatos de prospecção
-                            </h2>
-                            <p className="mt-1 text-[12px] text-muted">
-                                {visible.length}{' '}
-                                {visible.length === 1
-                                    ? 'contato encontrado'
-                                    : 'contatos encontrados'}
-                            </p>
+                    {selectedIds.length > 0 ? (
+                        <BulkBar
+                            count={selectedIds.length}
+                            pending={pending}
+                            onStage={(stage) =>
+                                void bulkUpdate(
+                                    { stage },
+                                    `Etapa "${STAGES.find((item) => item.value === stage)?.label}" aplicada`,
+                                )
+                            }
+                            onChannel={(channel) =>
+                                void bulkUpdate(
+                                    { channel },
+                                    `Canal ${channelLabel(channel)} aplicado`,
+                                )
+                            }
+                            onNextTouch={(date) =>
+                                void bulkUpdate(
+                                    {
+                                        nextTouchAt: date
+                                            ? new Date(`${date}T12:00:00Z`).toISOString()
+                                            : null,
+                                    },
+                                    date ? 'Próximo toque definido' : 'Próximo toque removido',
+                                )
+                            }
+                            onTouch={() => void bulkUpdate({ touchNow: true }, 'Toque registrado')}
+                            onRemove={() =>
+                                setRemoving(visible.filter((contact) => selected.has(contact.id)))
+                            }
+                            onClear={() => setSelected(new Set())}
+                        />
+                    ) : (
+                        <div className="flex items-center justify-between gap-4 border-b border-white/65 px-5 py-5 sm:px-6">
+                            <div>
+                                <h2 className="text-sm font-semibold tracking-[-0.02em]">
+                                    Contatos de prospecção
+                                </h2>
+                                <p className="mt-1 text-[12px] text-muted">
+                                    {visible.length}{' '}
+                                    {visible.length === 1
+                                        ? 'contato encontrado'
+                                        : 'contatos encontrados'}
+                                    {' · marque vários para editar em lote'}
+                                </p>
+                            </div>
                         </div>
-                    </div>
+                    )}
                     {visible.length === 0 ? (
                         <div className="px-5 py-14 text-center">
                             <span className="mx-auto grid size-11 place-items-center rounded-full bg-brand-soft/75 text-brand">
@@ -450,7 +555,16 @@ export function ProspectingManager() {
                             <table className="w-full min-w-[980px] text-left">
                                 <thead className="bg-white/24 text-[12px] uppercase tracking-[0.09em] text-muted">
                                     <tr>
-                                        <th className="px-6 py-3.5 font-semibold">Contato</th>
+                                        <th className="w-12 py-3.5 pl-6 pr-0">
+                                            <input
+                                                type="checkbox"
+                                                aria-label="Selecionar todos desta página"
+                                                checked={allPageSelected}
+                                                onChange={togglePage}
+                                                className="size-4 cursor-pointer accent-[var(--foreground)]"
+                                            />
+                                        </th>
+                                        <th className="px-4 py-3.5 font-semibold">Contato</th>
                                         <th className="px-5 py-3.5 font-semibold">Canal</th>
                                         <th className="px-5 py-3.5 font-semibold">Etapa</th>
                                         <th className="px-5 py-3.5 font-semibold">Produto</th>
@@ -467,9 +581,21 @@ export function ProspectingManager() {
                                         return (
                                             <tr
                                                 key={contact.id}
-                                                className="group text-[13px] transition hover:bg-white/34"
+                                                data-selected={
+                                                    selected.has(contact.id) || undefined
+                                                }
+                                                className={`group text-[13px] transition hover:bg-white/34 ${selected.has(contact.id) ? 'bg-brand-soft/50' : ''}`}
                                             >
-                                                <td className="px-6 py-4">
+                                                <td className="w-12 py-4 pl-6 pr-0">
+                                                    <input
+                                                        type="checkbox"
+                                                        aria-label={`Selecionar ${contact.name}`}
+                                                        checked={selected.has(contact.id)}
+                                                        onChange={() => toggle(contact.id)}
+                                                        className="size-4 cursor-pointer accent-[var(--foreground)]"
+                                                    />
+                                                </td>
+                                                <td className="px-4 py-4">
                                                     <div className="flex min-w-0 items-center gap-3">
                                                         <span className="grid size-10 shrink-0 place-items-center rounded-[13px] border border-border bg-surface-muted text-[12px] font-semibold text-muted">
                                                             {initials(contact.name)}
@@ -531,7 +657,7 @@ export function ProspectingManager() {
                                                             label="Remover contato"
                                                             icon="trash"
                                                             danger
-                                                            onClick={() => setRemoving(contact)}
+                                                            onClick={() => setRemoving([contact])}
                                                         />
                                                     </div>
                                                 </td>
@@ -621,14 +747,28 @@ export function ProspectingManager() {
             >
                 <ModalHeader
                     eyebrow="Prospecção"
-                    title="Remover contato?"
+                    title={
+                        (removing?.length ?? 0) > 1
+                            ? `Remover ${removing?.length} contatos?`
+                            : 'Remover contato?'
+                    }
                     titleId="remove-contact-title"
                     onClose={() => !pending && setRemoving(null)}
                 />
                 <ModalBody>
                     <p className="text-[13px] leading-5 text-muted">
-                        <strong className="font-semibold text-foreground">{removing?.name}</strong>{' '}
-                        sai da lista e da fila. Esta ação não pode ser desfeita.
+                        <strong className="font-semibold text-foreground">
+                            {removing?.length === 1
+                                ? removing[0]?.name
+                                : removing
+                                      ?.slice(0, 3)
+                                      .map((contact) => contact.name)
+                                      .join(', ')}
+                            {(removing?.length ?? 0) > 3 &&
+                                ` e mais ${(removing?.length ?? 0) - 3}`}
+                        </strong>{' '}
+                        {removing?.length === 1 ? 'sai' : 'saem'} da lista e da fila. Esta ação não
+                        pode ser desfeita.
                     </p>
                 </ModalBody>
                 <ModalFooter>
@@ -647,11 +787,21 @@ export function ProspectingManager() {
                         className="h-11 rounded-xl px-5"
                         onClick={async () => {
                             if (removing === null) return;
-                            const ok = await mutate(`/contacts/${removing.id}`, 'DELETE');
-                            if (ok) setRemoving(null);
+                            const ids = removing.map((contact) => contact.id);
+                            await batch(ids, 'DELETE');
+                            setSelected((current) => {
+                                const next = new Set(current);
+                                for (const id of ids) next.delete(id);
+                                return next;
+                            });
+                            setRemoving(null);
                         }}
                     >
-                        {pending ? 'Removendo...' : 'Remover contato'}
+                        {pending
+                            ? 'Removendo...'
+                            : (removing?.length ?? 0) > 1
+                              ? `Remover ${removing?.length} contatos`
+                              : 'Remover contato'}
                     </Button>
                 </ModalFooter>
             </Modal>
@@ -695,6 +845,102 @@ export function ProspectingManager() {
                 />
             )}
         </>
+    );
+}
+
+function BulkBar({
+    count,
+    pending,
+    onStage,
+    onChannel,
+    onNextTouch,
+    onTouch,
+    onRemove,
+    onClear,
+}: {
+    count: number;
+    pending: boolean;
+    onStage(stage: string): void;
+    onChannel(channel: string): void;
+    onNextTouch(date: string): void;
+    onTouch(): void;
+    onRemove(): void;
+    onClear(): void;
+}) {
+    const [date, setDate] = useState('');
+    return (
+        <div className="flex flex-wrap items-center gap-2 border-b border-white/65 px-5 py-3.5 sm:px-6">
+            <div className="mr-1 inline-flex h-10 items-center gap-1 rounded-full bg-foreground pl-4 pr-1.5 text-[12px] font-semibold text-background">
+                {count} {count === 1 ? 'selecionado' : 'selecionados'}
+                <Button
+                    type="button"
+                    aria-label="Limpar seleção"
+                    title="Limpar seleção"
+                    onClick={onClear}
+                    className="grid size-7 place-items-center rounded-full transition hover:bg-background/15"
+                >
+                    <Icon name="close" className="size-3" />
+                </Button>
+            </div>
+            <div className="w-44">
+                <CustomSelect
+                    name="bulk-stage"
+                    value=""
+                    placeholder="Mudar etapa"
+                    disabled={pending}
+                    options={STAGES.map((stage) => ({ value: stage.value, label: stage.label }))}
+                    onValueChange={onStage}
+                />
+            </div>
+            <div className="w-40">
+                <CustomSelect
+                    name="bulk-channel"
+                    value=""
+                    placeholder="Mudar canal"
+                    disabled={pending}
+                    options={CHANNELS}
+                    onValueChange={onChannel}
+                />
+            </div>
+            <div className="flex items-center gap-1.5">
+                <input
+                    type="date"
+                    aria-label="Próximo toque"
+                    value={date}
+                    onChange={(event) => setDate(event.target.value)}
+                    className={`!w-40 ${inputClass}`}
+                />
+                <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={pending || date === ''}
+                    onClick={() => onNextTouch(date)}
+                    className="!h-10 !px-3.5 !text-[12px]"
+                >
+                    Definir data
+                </Button>
+            </div>
+            <Button
+                type="button"
+                variant="secondary"
+                disabled={pending}
+                onClick={onTouch}
+                className="!h-10 !px-3.5 !text-[12px]"
+            >
+                <Icon name="check" className="size-3.5" />
+                Registrar toque
+            </Button>
+            <Button
+                type="button"
+                variant="danger"
+                disabled={pending}
+                onClick={onRemove}
+                className="h-10 rounded-full px-3.5"
+            >
+                <Icon name="trash" className="size-3.5" />
+                Remover
+            </Button>
+        </div>
     );
 }
 
