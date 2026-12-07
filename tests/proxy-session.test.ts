@@ -41,6 +41,17 @@ describe('session refresh proxy', () => {
             );
             assert.match(response.headers.get('set-cookie') ?? '', /astro_access=new-access-token/);
             assert.match(response.headers.get('set-cookie') ?? '', /astro_refresh=new-refresh-token/);
+
+            const rootResponse = await proxy(
+                new NextRequest('https://app.astroengine.com.br/', {
+                    headers: {
+                        cookie: 'astro_access=expired; astro_refresh=old-refresh-token',
+                    },
+                }),
+            );
+            assert.equal(rootResponse.status, 307);
+            assert.equal(rootResponse.headers.get('location'), 'https://app.astroengine.com.br/');
+            assert.match(rootResponse.headers.get('set-cookie') ?? '', /astro_access=new-access-token/);
         } finally {
             globalThis.fetch = originalFetch;
             if (originalApiUrl === undefined) delete process.env.ASTRO_API_URL;

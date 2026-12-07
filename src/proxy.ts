@@ -75,6 +75,7 @@ function isExpiring(token: string) {
 
 export const config = {
     matcher: [
+        '/',
         '/api/:path*',
         '/dashboard/:path*',
         '/products/:path*',
