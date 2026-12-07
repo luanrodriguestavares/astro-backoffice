@@ -95,7 +95,27 @@ async function refreshSession(refreshToken: string, clientIp: Record<string, str
     return (await readJson<ApiEnvelope<SessionData>>(response))?.data;
 }
 
+// Leituras (GET/HEAD) que falham por rede ou 502/503/504 do proxy são repetidas uma vez: uma
+// oscilação entre o worker e a VPS não deve derrubar a tela inteira.
+const retryableStatus = new Set([502, 503, 504]);
+const retryDelayMs = 350;
+
 async function send(url: string, init: RequestInit) {
+    const method = (init.method ?? 'GET').toUpperCase();
+    if (method !== 'GET' && method !== 'HEAD') return sendOnce(url, init);
+    try {
+        const response = await sendOnce(url, init);
+        if (!retryableStatus.has(response.status) || init.signal?.aborted) return response;
+        void response.body?.cancel();
+    } catch (error) {
+        // Tempo esgotado já gastou a janela inteira; repetir só dobraria a espera.
+        if (!(error instanceof AstroApiError) || error.problem.status === 504) throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+    return sendOnce(url, init);
+}
+
+async function sendOnce(url: string, init: RequestInit) {
     try {
         return await fetch(url, init);
     } catch (error) {

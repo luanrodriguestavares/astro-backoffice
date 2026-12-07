@@ -10,6 +10,9 @@ export default defineConfig({
     // chamadas à API, e atravessar o continente em cada uma custava ~600 ms. Assim o usuário
     // cruza a distância uma vez só. Arquivos estáticos continuam saindo da borda mais próxima.
     placement: { mode: "targeted", hostname: "api.astroengine.com.br" },
+    // Logs do worker no painel da Cloudflare: sem eles uma falha de renderização só aparece como
+    // um código na tela. Query string fora dos logs (links de senha e convite levam tokens).
+    observability: { enabled: true, headSamplingRate: 1, redactQueryString: true },
     assets: {
       htmlHandling: "none",
       notFoundHandling: "none",
