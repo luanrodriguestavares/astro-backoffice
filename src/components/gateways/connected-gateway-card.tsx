@@ -8,6 +8,7 @@ import { GatewayMark } from '@/components/gateways/gateway-mark';
 import {
     GatewayEditModal,
     type GatewayDefinition,
+    gatewayDisplayName,
 } from '@/components/gateways/gateway-connect-card';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -84,9 +85,7 @@ export function ConnectedGatewayCard({
                         <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
                                 <h3 className="truncate text-[13px] font-semibold">
-                                    {connection.provider === 'mock'
-                                        ? presentation.name
-                                        : connection.name || presentation.name}
+                                    {gatewayDisplayName(connection)}
                                 </h3>
                                 {connection.publicConfiguration.default === true && (
                                     <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[9px] font-semibold text-brand-strong">

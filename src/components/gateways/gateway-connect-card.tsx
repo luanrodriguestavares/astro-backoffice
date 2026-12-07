@@ -280,13 +280,7 @@ export function GatewayEditModal({
                     </Button>
                 </div>
                 <div className="mt-7 grid gap-4 sm:grid-cols-2">
-                    <Field
-                        name="name"
-                        label="Nome"
-                        defaultValue={
-                            connection.provider === 'mock' ? 'AstroTest' : connection.name
-                        }
-                    />
+                    <Field name="name" label="Nome" defaultValue={gatewayDisplayName(connection)} />
                     <label className="text-[13px] font-semibold">
                         Ambiente
                         <div className="mt-2">
@@ -398,18 +392,13 @@ function GatewayFields({
         );
     return (
         <>
-            <Field
-                name="apiKey"
-                label="API key"
-                defaultValue={optional ? '' : 'development'}
-                required={!optional}
-            />
+            <Field name="apiKey" label="API key" defaultValue="development" required={false} />
             <label className="text-[13px] font-semibold">
                 Cenário
                 <div className="mt-2">
                     <CustomSelect
                         name="scenario"
-                        defaultValue={stringConfig(connection, 'scenario') || 'approve'}
+                        defaultValue={stringConfig(connection, 'scenario') ?? 'approve'}
                         options={[
                             { value: 'approve', label: 'Aprovar' },
                             { value: 'pending', label: 'Pendente' },
@@ -444,6 +433,11 @@ function Field({
                 type={secret ? 'password' : 'text'}
                 required={required}
                 defaultValue={defaultValue}
+                placeholder={
+                    !required && defaultValue === undefined
+                        ? 'Salva · deixe em branco para manter'
+                        : undefined
+                }
                 className="mt-2 h-11 w-full rounded-xl border border-border bg-[var(--control-bg)] px-3.5 font-normal outline-none transition focus:border-brand/70 focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--brand)_14%,transparent)]"
             />
         </label>
@@ -459,6 +453,23 @@ function Secret({ label, value }: { label: string; value: string }) {
             </code>
         </div>
     );
+}
+
+/** Nomes que as conexões de teste recebiam por padrão antes de virarem "AstroTest". */
+const legacyMockNames = new Set([
+    '',
+    'mock',
+    'ambiente de testes',
+    'ambiente de teste',
+    'astrotest',
+]);
+
+/** Nome dado pelo lojista; conexões de teste com o nome antigo padrão aparecem como AstroTest. */
+export function gatewayDisplayName(connection: Pick<GatewayConnection, 'provider' | 'name'>) {
+    const name = connection.name.trim();
+    if (connection.provider === 'mock' && legacyMockNames.has(name.toLocaleLowerCase('pt-BR')))
+        return 'AstroTest';
+    return name || providerName(connection.provider);
 }
 
 function providerName(provider: string) {
@@ -505,8 +516,11 @@ function payload(provider: GatewayConnection['provider'], form: FormData) {
         publicConfiguration.returnUrl = value('returnUrl');
     }
     if (provider === 'mock') {
-        credentials.apiKey = value('apiKey');
-        credentials.scenario = value('scenario');
+        credentials.apiKey = value('apiKey') || 'development';
+        credentials.scenario = value('scenario') || 'approve';
+        // Cópia pública do cenário: as credenciais não voltam ao navegador, e sem ela a edição
+        // mostraria sempre "Aprovar".
+        publicConfiguration.scenario = credentials.scenario;
     }
     return {
         provider,
@@ -531,7 +545,8 @@ function editPayload(
         paypal: 'clientSecret',
         mock: 'apiKey',
     }[provider];
-    const replaceCredentials = next.credentials[primaryKey] !== '';
+    // O AstroTest não tem segredo real: o cenário mora nas credenciais e precisa ir sempre.
+    const replaceCredentials = provider === 'mock' || next.credentials[primaryKey] !== '';
     return {
         name: next.name,
         publicConfiguration: { ...currentConfiguration, ...next.publicConfiguration },
