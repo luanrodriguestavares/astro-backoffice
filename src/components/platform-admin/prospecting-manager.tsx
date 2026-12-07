@@ -1,14 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { AdminEmpty, AdminMetric } from '@/components/platform-admin/admin-ui';
 import { Button } from '@/components/ui/button';
 import { CustomSelect } from '@/components/ui/custom-select';
-import { Icon } from '@/components/ui/icon';
-import { Modal, ModalFooter, ModalHeader } from '@/components/ui/modal';
-import { TableActionButton } from '@/components/ui/table-action-button';
+import { Icon, type IconName } from '@/components/ui/icon';
+import { Modal, ModalBody, ModalFooter, ModalHeader } from '@/components/ui/modal';
 import { showToast } from '@/components/ui/toast';
 
 type Stage = 'novo' | 'conversando' | 'demo' | 'integrando' | 'cliente' | 'perdido';
@@ -78,8 +77,9 @@ function StageBadge({ stage }: { stage: Stage }) {
     const item = STAGES.find((entry) => entry.value === stage);
     return (
         <span
-            className={`inline-flex min-h-6 items-center rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${toneClass[item?.tone ?? 'neutral']}`}
+            className={`product-status-badge inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-semibold ${toneClass[item?.tone ?? 'neutral']}`}
         >
+            <span className="size-1.5 rounded-full bg-current opacity-65" />
             {item?.label ?? stage}
         </span>
     );
@@ -128,23 +128,41 @@ function fill(template: string, contact: Contact | null): string {
         .replaceAll('{{produto}}', contact?.productNote ?? 'seu produto');
 }
 
+type Filter = 'all' | 'due' | 'open' | 'cliente' | 'perdido';
+
+interface ContactDraft {
+    name: string;
+    handle: string;
+    channel: string;
+    stage: Stage;
+    productNote: string;
+    nextTouchAt: string;
+    notes: string;
+}
+
+const emptyDraft: ContactDraft = {
+    name: '',
+    handle: '',
+    channel: 'linkedin',
+    stage: 'novo',
+    productNote: '',
+    nextTouchAt: '',
+    notes: '',
+};
+
 export function ProspectingManager() {
     const router = useRouter();
     const [data, setData] = useState<Overview | null>(null);
     const [loadFailed, setLoadFailed] = useState(false);
     const [pending, setPending] = useState(false);
-    const [tab, setTab] = useState<'fila' | 'contatos' | 'mensagens'>('fila');
-    const [newContact, setNewContact] = useState({
-        name: '',
-        handle: '',
-        channel: 'linkedin',
-        productNote: '',
-    });
-    const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null);
-    const [templatePreview, setTemplatePreview] = useState<string>('');
-    const [copied, setCopied] = useState<string | null>(null);
+    const [query, setQuery] = useState('');
+    const [filter, setFilter] = useState<Filter>('all');
+    const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState(20);
+    const [editing, setEditing] = useState<Contact | 'new' | null>(null);
     const [removing, setRemoving] = useState<Contact | null>(null);
-    const closeRemoval = useCallback(() => setRemoving(null), []);
+    const [messaging, setMessaging] = useState<Contact | null>(null);
+    const [templatesOpen, setTemplatesOpen] = useState(false);
 
     const load = useCallback(async (): Promise<Overview | null> => {
         const response = await fetch('/api/platform-admin/prospecting/overview');
@@ -162,68 +180,71 @@ export function ProspectingManager() {
         let active = true;
         void load().then((overview) => {
             if (!active) return;
-            if (overview === null) {
-                setLoadFailed(true);
-                return;
-            }
-            setData(overview);
-            setSelectedTemplate(overview.templates[0] ?? null);
+            if (overview === null) setLoadFailed(true);
+            else setData(overview);
         });
         return () => {
             active = false;
         };
     }, [load]);
 
-    async function mutate(path: string, method: string, body?: unknown) {
-        setPending(true);
-        try {
-            const response = await fetch(`/api/platform-admin/prospecting${path}`, {
-                method,
-                ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-                headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
-            });
-            const payload = (await response.json().catch(() => ({}))) as { detail?: string };
-            if (!response.ok) {
-                showToast({
-                    tone: 'error',
-                    description: payload.detail ?? 'Não foi possível concluir a ação.',
+    const mutate = useCallback(
+        async (path: string, method: string, body?: unknown) => {
+            setPending(true);
+            try {
+                const response = await fetch(`/api/platform-admin/prospecting${path}`, {
+                    method,
+                    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+                    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
                 });
-                return false;
+                const payload = (await response.json().catch(() => ({}))) as {
+                    detail?: string;
+                };
+                if (!response.ok) {
+                    showToast({
+                        tone: 'error',
+                        description: payload.detail ?? 'Não foi possível concluir a ação.',
+                    });
+                    return false;
+                }
+                const overview = await load();
+                if (overview !== null) setData(overview);
+                router.refresh();
+                return true;
+            } finally {
+                setPending(false);
             }
-            const overview = await load();
-            if (overview !== null) {
-                setData(overview);
-                setSelectedTemplate(
-                    (current) =>
-                        overview.templates.find((template) => template.id === current?.id) ??
-                        overview.templates[0] ??
-                        null,
-                );
-            }
-            router.refresh();
-            return true;
-        } finally {
-            setPending(false);
-        }
-    }
+        },
+        [load, router],
+    );
 
-    async function copyTemplate(template: Template, contact: Contact | null, text?: string) {
-        try {
-            await navigator.clipboard.writeText(text ?? fill(template.body, contact));
-            setCopied(`${template.id}:${contact?.id ?? 'nada'}`);
-            window.setTimeout(() => setCopied(null), 2000);
-        } catch {
-            showToast({
-                tone: 'error',
-                description: 'Não consegui copiar. Selecione o texto manualmente.',
-            });
-        }
-    }
+    const dueIds = useMemo(
+        () => new Set(data?.dueToday.map((contact) => contact.id) ?? []),
+        [data],
+    );
+    const visible = useMemo(() => {
+        const needle = normalize(query.trim());
+        return (data?.contacts ?? []).filter((contact) => {
+            if (filter === 'due' && !dueIds.has(contact.id)) return false;
+            if (filter === 'open' && ['cliente', 'perdido'].includes(contact.stage)) return false;
+            if ((filter === 'cliente' || filter === 'perdido') && contact.stage !== filter)
+                return false;
+            if (needle === '') return true;
+            return normalize(
+                [contact.name, contact.handle, contact.productNote, contact.notes]
+                    .filter(Boolean)
+                    .join(' '),
+            ).includes(needle);
+        });
+    }, [data, dueIds, filter, query]);
+    const pageCount = Math.max(1, Math.ceil(visible.length / pageSize));
+    const currentPage = Math.min(page, pageCount);
+    const paged = visible.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
     if (data === null) {
         if (loadFailed)
             return (
-                <section className="glass-panel rounded-[24px]">
+                <section className="glass-panel rounded-[28px]">
                     <AdminEmpty
                         title="Não foi possível carregar a lista"
                         description="Recarregue a página em instantes."
@@ -233,12 +254,22 @@ export function ProspectingManager() {
         return <ProspectingSkeleton />;
     }
 
-    const dueIds = new Set(data.dueToday.map((contact) => contact.id));
-    const editingBody = templatePreview || (selectedTemplate?.body ?? '');
+    async function registerTouch(contact: Contact) {
+        const ok = await mutate(`/contacts/${contact.id}`, 'PATCH', {
+            touchNow: true,
+            stage: contact.stage === 'novo' ? 'conversando' : contact.stage,
+        });
+        if (ok)
+            showToast({
+                tone: 'success',
+                description: `Toque registrado em ${contact.name}.`,
+            });
+        return ok;
+    }
 
     return (
-        <div className="space-y-6">
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <>
+            <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
                 <AdminMetric
                     label="Falar hoje"
                     value={data.metrics.dueTodayCount}
@@ -267,283 +298,665 @@ export function ProspectingManager() {
                 />
             </div>
 
-            <nav className="ui-tabs" aria-label="Seções da prospecção">
-                {(
-                    [
-                        ['fila', 'Fila de hoje', data.metrics.dueTodayCount],
-                        ['contatos', 'Contatos', data.contacts.length],
-                        ['mensagens', 'Mensagens prontas', data.templates.length],
-                    ] as const
-                ).map(([value, label, total]) => (
+            <section className="glass-panel mb-4 flex flex-col gap-3 rounded-[22px] p-2.5 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+                    <label className="product-search filter-control ui-control-frame flex h-11 min-w-0 flex-1 items-center gap-2 px-3.5 sm:max-w-[310px]">
+                        <Icon name="search" className="size-3.5 shrink-0 text-muted" />
+                        <input
+                            value={query}
+                            onChange={(event) => {
+                                setQuery(event.target.value);
+                                setPage(1);
+                            }}
+                            placeholder="Buscar contato..."
+                            className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted"
+                        />
+                        {query && (
+                            <Button
+                                type="button"
+                                aria-label="Limpar busca"
+                                onClick={() => {
+                                    setQuery('');
+                                    setPage(1);
+                                }}
+                                className="text-muted transition hover:text-foreground"
+                            >
+                                <Icon name="close" className="size-3" />
+                            </Button>
+                        )}
+                    </label>
+                    <div className="product-filter-tabs ui-tabs">
+                        {(
+                            [
+                                ['all', 'Todos'],
+                                ['due', `Falar hoje (${data.metrics.dueTodayCount})`],
+                                ['open', 'Em andamento'],
+                                ['cliente', 'Clientes'],
+                                ['perdido', 'Não rolou'],
+                            ] as const
+                        ).map(([value, label]) => (
+                            <Button
+                                key={value}
+                                type="button"
+                                onClick={() => {
+                                    setFilter(value);
+                                    setPage(1);
+                                }}
+                                data-active={filter === value}
+                                aria-pressed={filter === value}
+                                className="ui-tab px-3 py-1.5 text-[12px] font-semibold"
+                            >
+                                {label}
+                            </Button>
+                        ))}
+                    </div>
+                    <div className="w-40">
+                        <CustomSelect
+                            name="prospecting-page-size"
+                            value={String(pageSize)}
+                            onValueChange={(value) => {
+                                setPageSize(Number(value));
+                                setPage(1);
+                            }}
+                            options={[10, 20, 50, 100].map((value) => ({
+                                value: String(value),
+                                label: `${value} por página`,
+                            }))}
+                        />
+                    </div>
+                </div>
+                <div className="flex shrink-0 gap-2">
                     <Button
-                        key={value}
                         type="button"
-                        data-active={tab === value}
-                        aria-pressed={tab === value}
-                        onClick={() => setTab(value)}
-                        className="ui-tab flex items-center gap-2 px-4 py-3 text-[13px] font-semibold"
+                        variant="secondary"
+                        onClick={() => setTemplatesOpen(true)}
+                        className="!h-10 px-4"
                     >
-                        {label}
-                        <span className="tabular-nums opacity-60">{total}</span>
+                        <Icon name="message" className="size-3.5" />
+                        Mensagens prontas
                     </Button>
-                ))}
-            </nav>
+                    <Button
+                        type="button"
+                        variant="primary"
+                        onClick={() => setEditing('new')}
+                        className="h-10 px-4"
+                    >
+                        <Icon name="plus" className="size-3.5" />
+                        Novo contato
+                    </Button>
+                </div>
+            </section>
 
-            {tab === 'fila' && (
-                <section className="space-y-3">
-                    {data.dueToday.length === 0 ? (
-                        <div className="glass-panel rounded-[24px]">
-                            <AdminEmpty
-                                title="Nada para hoje 🎉"
-                                description="Todo mundo da lista já recebeu um toque. Adicione novos contatos para manter o ritmo."
-                            />
+            {data.contacts.length === 0 ? (
+                <section className="glass-panel rounded-[28px] px-5 py-16 text-center sm:py-20">
+                    <span className="product-empty-icon mx-auto grid size-12 place-items-center rounded-2xl border border-white/85 bg-brand-soft/70 text-brand">
+                        <Icon name="users" className="size-5" />
+                    </span>
+                    <h2 className="mt-4 text-base font-semibold tracking-[-0.025em]">
+                        Sua lista começa aqui
+                    </h2>
+                    <p className="mx-auto mt-1.5 max-w-sm text-[13px] leading-5 text-muted">
+                        Cadastre a primeira pessoa com quem vai conversar sobre o Astro.
+                    </p>
+                    <Button
+                        type="button"
+                        variant="primary"
+                        onClick={() => setEditing('new')}
+                        className="mt-5"
+                    >
+                        <Icon name="plus" className="size-3.5" />
+                        Cadastrar primeiro contato
+                    </Button>
+                </section>
+            ) : (
+                <section className="product-table glass-panel overflow-hidden rounded-[28px]">
+                    <div className="flex items-center justify-between gap-4 border-b border-white/65 px-5 py-5 sm:px-6">
+                        <div>
+                            <h2 className="text-sm font-semibold tracking-[-0.02em]">
+                                Contatos de prospecção
+                            </h2>
+                            <p className="mt-1 text-[12px] text-muted">
+                                {visible.length}{' '}
+                                {visible.length === 1
+                                    ? 'contato encontrado'
+                                    : 'contatos encontrados'}
+                            </p>
+                        </div>
+                    </div>
+                    {visible.length === 0 ? (
+                        <div className="px-5 py-14 text-center">
+                            <span className="mx-auto grid size-11 place-items-center rounded-full bg-brand-soft/75 text-brand">
+                                <Icon name="search" className="size-4" />
+                            </span>
+                            <h3 className="mt-3 text-sm font-semibold">Nenhum resultado</h3>
+                            <p className="mt-1 text-[13px] text-muted">
+                                Ajuste a busca ou os filtros utilizados.
+                            </p>
+                            <Button
+                                type="button"
+                                onClick={() => {
+                                    setQuery('');
+                                    setFilter('all');
+                                    setPage(1);
+                                }}
+                                className="mt-4 text-[13px] font-semibold text-brand-strong hover:underline"
+                            >
+                                Limpar filtros
+                            </Button>
                         </div>
                     ) : (
-                        data.dueToday.map((contact) => (
-                            <article
-                                key={contact.id}
-                                className="glass-panel space-y-3 rounded-[22px] p-5"
-                            >
-                                <ContactHeading contact={contact} />
-                                <div className="flex flex-wrap gap-2">
-                                    {data.templates.map((template) => {
-                                        const done = copied === `${template.id}:${contact.id}`;
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[980px] text-left">
+                                <thead className="bg-white/24 text-[12px] uppercase tracking-[0.09em] text-muted">
+                                    <tr>
+                                        <th className="px-6 py-3.5 font-semibold">Contato</th>
+                                        <th className="px-5 py-3.5 font-semibold">Canal</th>
+                                        <th className="px-5 py-3.5 font-semibold">Etapa</th>
+                                        <th className="px-5 py-3.5 font-semibold">Produto</th>
+                                        <th className="px-5 py-3.5 font-semibold">Próximo toque</th>
+                                        <th className="px-5 py-3.5 font-semibold">Último toque</th>
+                                        <th className="px-6 py-3.5 text-right font-semibold">
+                                            Ações
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-white/65">
+                                    {paged.map((contact) => {
+                                        const due = dueIds.has(contact.id);
                                         return (
-                                            <Button
-                                                key={template.id}
-                                                type="button"
-                                                variant="secondary"
-                                                className="!h-9 !px-3.5 !text-[12px]"
-                                                onClick={() => void copyTemplate(template, contact)}
+                                            <tr
+                                                key={contact.id}
+                                                className="group text-[13px] transition hover:bg-white/34"
                                             >
-                                                <Icon
-                                                    name={done ? 'check' : 'copy'}
-                                                    className="size-3.5"
-                                                />
-                                                {done ? 'Copiado!' : template.touchLabel}
-                                            </Button>
+                                                <td className="px-6 py-4">
+                                                    <div className="flex min-w-0 items-center gap-3">
+                                                        <span className="grid size-10 shrink-0 place-items-center rounded-[13px] border border-border bg-surface-muted text-[12px] font-semibold text-muted">
+                                                            {initials(contact.name)}
+                                                        </span>
+                                                        <div className="min-w-0">
+                                                            <p className="max-w-[240px] truncate font-semibold text-foreground">
+                                                                {contact.name}
+                                                            </p>
+                                                            <p className="mt-1 max-w-[240px] truncate text-[12px] text-muted">
+                                                                {contact.handle ?? 'Sem link'}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td className="px-5 py-4 text-muted">
+                                                    {channelLabel(contact.channel)}
+                                                </td>
+                                                <td className="px-5 py-4">
+                                                    <StageBadge stage={contact.stage} />
+                                                </td>
+                                                <td className="max-w-[200px] truncate px-5 py-4 text-muted">
+                                                    {contact.productNote ?? '—'}
+                                                </td>
+                                                <td className="px-5 py-4 text-[12px]">
+                                                    {due ? (
+                                                        <span className="font-semibold text-warning">
+                                                            Hoje
+                                                        </span>
+                                                    ) : (
+                                                        <span className="text-muted">
+                                                            {shortDate(contact.nextTouchAt)}
+                                                        </span>
+                                                    )}
+                                                </td>
+                                                <td className="px-5 py-4 text-[12px] text-muted">
+                                                    {shortDate(contact.lastTouchAt)}
+                                                </td>
+                                                <td className="px-6 py-4 text-right">
+                                                    <div className="inline-flex items-center gap-1 opacity-65 transition group-hover:opacity-100">
+                                                        <ActionButton
+                                                            label="Copiar mensagem"
+                                                            icon="copy"
+                                                            onClick={() => setMessaging(contact)}
+                                                        />
+                                                        <ActionButton
+                                                            label="Registrar toque"
+                                                            icon="check"
+                                                            disabled={pending}
+                                                            onClick={() =>
+                                                                void registerTouch(contact)
+                                                            }
+                                                        />
+                                                        <ActionButton
+                                                            label="Editar contato"
+                                                            icon="edit"
+                                                            onClick={() => setEditing(contact)}
+                                                        />
+                                                        <ActionButton
+                                                            label="Remover contato"
+                                                            icon="trash"
+                                                            danger
+                                                            onClick={() => setRemoving(contact)}
+                                                        />
+                                                    </div>
+                                                </td>
+                                            </tr>
                                         );
                                     })}
-                                    <Button
-                                        type="button"
-                                        variant="primary"
-                                        className="!h-9 !px-4 !text-[12px]"
-                                        disabled={pending}
-                                        onClick={async () => {
-                                            const ok = await mutate(
-                                                `/contacts/${contact.id}`,
-                                                'PATCH',
-                                                {
-                                                    touchNow: true,
-                                                    stage:
-                                                        contact.stage === 'novo'
-                                                            ? 'conversando'
-                                                            : contact.stage,
-                                                },
-                                            );
-                                            if (ok)
-                                                showToast({
-                                                    tone: 'success',
-                                                    description: `Toque registrado em ${contact.name}. Defina a próxima data na aba Contatos.`,
-                                                });
-                                        }}
-                                    >
-                                        <Icon name="check" className="size-3.5" />
-                                        Já falei
-                                    </Button>
-                                </div>
-                            </article>
-                        ))
+                                </tbody>
+                            </table>
+                        </div>
                     )}
+                    <div className="flex items-center justify-between border-t border-white/65 px-5 py-4 text-xs text-muted sm:px-6">
+                        <span>
+                            {visible.length} {visible.length === 1 ? 'resultado' : 'resultados'}
+                        </span>
+                        <div className="flex items-center gap-2">
+                            <Button
+                                variant="icon"
+                                aria-label="Página anterior"
+                                disabled={currentPage === 1}
+                                onClick={() => setPage(currentPage - 1)}
+                            >
+                                <Icon name="arrow-right" className="size-3.5 rotate-180" />
+                            </Button>
+                            <span>
+                                Página {currentPage} de {pageCount}
+                            </span>
+                            <Button
+                                variant="icon"
+                                aria-label="Próxima página"
+                                disabled={currentPage >= pageCount}
+                                onClick={() => setPage(currentPage + 1)}
+                            >
+                                <Icon name="arrow-right" className="size-3.5" />
+                            </Button>
+                        </div>
+                    </div>
                 </section>
             )}
 
-            {tab === 'contatos' && (
-                <section className="space-y-4">
-                    <form
-                        className="glass-panel grid items-end gap-3 rounded-[22px] p-5 sm:grid-cols-2 xl:grid-cols-[1.1fr_1.3fr_0.8fr_1.2fr_auto]"
-                        onSubmit={async (event) => {
-                            event.preventDefault();
-                            const ok = await mutate('/contacts', 'POST', {
-                                name: newContact.name,
-                                handle: newContact.handle || undefined,
-                                channel: newContact.channel,
-                                productNote: newContact.productNote || undefined,
-                                stage: 'novo',
+            {editing !== null && (
+                <ContactModal
+                    contact={editing === 'new' ? null : editing}
+                    pending={pending}
+                    onClose={() => !pending && setEditing(null)}
+                    onSubmit={async (draft) => {
+                        const payload = {
+                            name: draft.name,
+                            channel: draft.channel,
+                            stage: draft.stage,
+                            nextTouchAt: draft.nextTouchAt
+                                ? new Date(`${draft.nextTouchAt}T12:00:00Z`).toISOString()
+                                : null,
+                        };
+                        const ok =
+                            editing === 'new'
+                                ? await mutate('/contacts', 'POST', {
+                                      ...payload,
+                                      handle: draft.handle || undefined,
+                                      productNote: draft.productNote || undefined,
+                                      notes: draft.notes || undefined,
+                                  })
+                                : await mutate(`/contacts/${editing.id}`, 'PATCH', {
+                                      ...payload,
+                                      handle: draft.handle || null,
+                                      productNote: draft.productNote || null,
+                                      notes: draft.notes || null,
+                                  });
+                        if (ok) {
+                            showToast({
+                                tone: 'success',
+                                description:
+                                    editing === 'new'
+                                        ? `${draft.name} adicionado à lista.`
+                                        : 'Contato atualizado.',
                             });
-                            if (ok) {
-                                showToast({
-                                    tone: 'success',
-                                    description: `${newContact.name} adicionado à lista.`,
-                                });
-                                setNewContact({
-                                    name: '',
-                                    handle: '',
-                                    channel: 'linkedin',
-                                    productNote: '',
-                                });
-                            }
+                            setEditing(null);
+                        }
+                    }}
+                />
+            )}
+
+            <Modal
+                open={removing !== null}
+                onClose={() => !pending && setRemoving(null)}
+                labelledBy="remove-contact-title"
+                maxWidth="max-w-md"
+            >
+                <ModalHeader
+                    eyebrow="Prospecção"
+                    title="Remover contato?"
+                    titleId="remove-contact-title"
+                    onClose={() => !pending && setRemoving(null)}
+                />
+                <ModalBody>
+                    <p className="text-[13px] leading-5 text-muted">
+                        <strong className="font-semibold text-foreground">{removing?.name}</strong>{' '}
+                        sai da lista e da fila. Esta ação não pode ser desfeita.
+                    </p>
+                </ModalBody>
+                <ModalFooter>
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={pending}
+                        onClick={() => setRemoving(null)}
+                    >
+                        Cancelar
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="danger"
+                        disabled={pending}
+                        className="h-11 rounded-xl px-5"
+                        onClick={async () => {
+                            if (removing === null) return;
+                            const ok = await mutate(`/contacts/${removing.id}`, 'DELETE');
+                            if (ok) setRemoving(null);
                         }}
                     >
-                        <label className="block text-[12px] font-semibold">
+                        {pending ? 'Removendo...' : 'Remover contato'}
+                    </Button>
+                </ModalFooter>
+            </Modal>
+
+            {messaging !== null && (
+                <MessageModal
+                    contact={messaging}
+                    templates={data.templates}
+                    pending={pending}
+                    onClose={() => setMessaging(null)}
+                    onTouched={async () => {
+                        if (await registerTouch(messaging)) setMessaging(null);
+                    }}
+                />
+            )}
+
+            {templatesOpen && (
+                <TemplatesModal
+                    templates={data.templates}
+                    pending={pending}
+                    onClose={() => setTemplatesOpen(false)}
+                    onSave={async (template, text) => {
+                        const ok = await mutate(`/templates/${template.id}`, 'PATCH', {
+                            body: text,
+                        });
+                        if (ok) showToast({ tone: 'success', description: 'Mensagem salva.' });
+                        return ok;
+                    }}
+                />
+            )}
+        </>
+    );
+}
+
+function ContactModal({
+    contact,
+    pending,
+    onClose,
+    onSubmit,
+}: {
+    contact: Contact | null;
+    pending: boolean;
+    onClose(): void;
+    onSubmit(draft: ContactDraft): Promise<void>;
+}) {
+    const [draft, setDraft] = useState<ContactDraft>(
+        contact === null
+            ? emptyDraft
+            : {
+                  name: contact.name,
+                  handle: contact.handle ?? '',
+                  channel: contact.channel,
+                  stage: contact.stage,
+                  productNote: contact.productNote ?? '',
+                  nextTouchAt: contact.nextTouchAt?.slice(0, 10) ?? '',
+                  notes: contact.notes ?? '',
+              },
+    );
+    const set = (change: Partial<ContactDraft>) =>
+        setDraft((current) => ({ ...current, ...change }));
+    return (
+        <Modal open onClose={onClose} labelledBy="contact-modal-title">
+            <form
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    void onSubmit(draft);
+                }}
+            >
+                <ModalHeader
+                    eyebrow="Prospecção"
+                    title={contact === null ? 'Novo contato' : 'Editar contato'}
+                    description="Quem é, onde encontrar e em que etapa da conversa está."
+                    titleId="contact-modal-title"
+                    onClose={onClose}
+                />
+                <ModalBody>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <label className="block text-[13px] font-semibold">
                             Nome
                             <input
                                 required
-                                className={`mt-1.5 ${inputClass}`}
-                                value={newContact.name}
-                                onChange={(event) =>
-                                    setNewContact({ ...newContact, name: event.target.value })
-                                }
+                                autoFocus
+                                maxLength={160}
+                                className={`mt-2 ${inputClass}`}
+                                value={draft.name}
+                                onChange={(event) => set({ name: event.target.value })}
                                 placeholder="Nome da pessoa"
                             />
                         </label>
-                        <label className="block text-[12px] font-semibold">
+                        <label className="block text-[13px] font-semibold">
                             Onde encontrar (link ou @)
                             <input
-                                className={`mt-1.5 ${inputClass}`}
-                                value={newContact.handle}
-                                onChange={(event) =>
-                                    setNewContact({ ...newContact, handle: event.target.value })
-                                }
+                                maxLength={300}
+                                className={`mt-2 ${inputClass}`}
+                                value={draft.handle}
+                                onChange={(event) => set({ handle: event.target.value })}
                                 placeholder="linkedin.com/in/…"
                             />
                         </label>
-                        <div className="text-[12px] font-semibold">
+                        <div className="text-[13px] font-semibold">
                             Canal
-                            <div className="mt-1.5">
+                            <div className="mt-2">
                                 <CustomSelect
-                                    name="channel"
-                                    value={newContact.channel}
+                                    name="contact-channel"
+                                    value={draft.channel}
                                     options={CHANNELS}
-                                    onValueChange={(channel) =>
-                                        setNewContact({ ...newContact, channel })
-                                    }
+                                    onValueChange={(channel) => set({ channel })}
                                 />
                             </div>
                         </div>
-                        <label className="block text-[12px] font-semibold">
+                        <div className="text-[13px] font-semibold">
+                            Etapa
+                            <div className="mt-2">
+                                <CustomSelect
+                                    name="contact-stage"
+                                    value={draft.stage}
+                                    options={STAGES.map((stage) => ({
+                                        value: stage.value,
+                                        label: stage.label,
+                                    }))}
+                                    onValueChange={(stage) => set({ stage: stage as Stage })}
+                                />
+                            </div>
+                            <p className="mt-1.5 text-[11px] font-normal text-muted">
+                                {STAGES.find((stage) => stage.value === draft.stage)?.help}
+                            </p>
+                        </div>
+                        <label className="block text-[13px] font-semibold">
                             Produto (opcional)
                             <input
-                                className={`mt-1.5 ${inputClass}`}
-                                value={newContact.productNote}
-                                onChange={(event) =>
-                                    setNewContact({
-                                        ...newContact,
-                                        productNote: event.target.value,
-                                    })
-                                }
+                                maxLength={300}
+                                className={`mt-2 ${inputClass}`}
+                                value={draft.productNote}
+                                onChange={(event) => set({ productNote: event.target.value })}
                                 placeholder="Ex.: curso de inglês"
                             />
                         </label>
-                        <Button type="submit" variant="primary" disabled={pending}>
-                            <Icon name="plus" className="size-4" />
-                            Adicionar
-                        </Button>
-                    </form>
-
-                    {data.contacts.length === 0 ? (
-                        <div className="glass-panel rounded-[24px]">
-                            <AdminEmpty
-                                title="Nenhum contato ainda"
-                                description="Adicione a primeira pessoa no formulário acima."
+                        <label className="block text-[13px] font-semibold">
+                            Próximo toque
+                            <input
+                                type="date"
+                                className={`mt-2 ${inputClass}`}
+                                value={draft.nextTouchAt}
+                                onChange={(event) => set({ nextTouchAt: event.target.value })}
                             />
-                        </div>
-                    ) : (
-                        <div className="grid gap-3 lg:grid-cols-2">
-                            {data.contacts.map((contact) => {
-                                const due = dueIds.has(contact.id);
-                                const help = STAGES.find(
-                                    (stage) => stage.value === contact.stage,
-                                )?.help;
-                                return (
-                                    <article
-                                        key={contact.id}
-                                        className={`glass-panel space-y-4 rounded-[22px] p-5 ${due ? 'ring-1 ring-warning/40' : ''}`}
-                                    >
-                                        <div className="flex items-start justify-between gap-3">
-                                            <ContactHeading contact={contact} due={due} />
-                                            <TableActionButton
-                                                label="Remover"
-                                                icon="trash"
-                                                onClick={() => setRemoving(contact)}
-                                            />
-                                        </div>
-                                        <div className="grid gap-3 sm:grid-cols-2">
-                                            <div className="text-[12px] font-semibold">
-                                                Etapa
-                                                <div className="mt-1.5">
-                                                    <CustomSelect
-                                                        name={`stage_${contact.id}`}
-                                                        value={contact.stage}
-                                                        disabled={pending}
-                                                        options={STAGES.map((stage) => ({
-                                                            value: stage.value,
-                                                            label: stage.label,
-                                                        }))}
-                                                        onValueChange={(stage) =>
-                                                            void mutate(
-                                                                `/contacts/${contact.id}`,
-                                                                'PATCH',
-                                                                { stage },
-                                                            )
-                                                        }
-                                                    />
-                                                </div>
-                                            </div>
-                                            <label className="block text-[12px] font-semibold">
-                                                Próximo toque
-                                                <input
-                                                    type="date"
-                                                    className={`mt-1.5 ${inputClass}`}
-                                                    value={
-                                                        contact.nextTouchAt === null
-                                                            ? ''
-                                                            : contact.nextTouchAt.slice(0, 10)
-                                                    }
-                                                    onChange={(event) =>
-                                                        void mutate(
-                                                            `/contacts/${contact.id}`,
-                                                            'PATCH',
-                                                            {
-                                                                nextTouchAt: event.target.value
-                                                                    ? new Date(
-                                                                          `${event.target.value}T12:00:00Z`,
-                                                                      ).toISOString()
-                                                                    : null,
-                                                            },
-                                                        )
-                                                    }
-                                                />
-                                            </label>
-                                        </div>
-                                        {help && <p className="text-[11px] text-muted">{help}</p>}
-                                    </article>
-                                );
-                            })}
-                        </div>
-                    )}
-                </section>
-            )}
+                        </label>
+                        <label className="block text-[13px] font-semibold sm:col-span-2">
+                            Anotações
+                            <textarea
+                                className="mt-2 min-h-24 w-full resize-none rounded-2xl border border-border bg-[var(--control-bg)] p-3.5 font-normal outline-none transition placeholder:text-muted focus:border-brand/70 focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--brand)_14%,transparent)]"
+                                value={draft.notes}
+                                onChange={(event) => set({ notes: event.target.value })}
+                                placeholder="O que vocês conversaram, objeções, próximos passos…"
+                            />
+                        </label>
+                    </div>
+                </ModalBody>
+                <ModalFooter>
+                    <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>
+                        Cancelar
+                    </Button>
+                    <Button type="submit" variant="primary" disabled={pending} className="px-6">
+                        {pending
+                            ? 'Salvando...'
+                            : contact === null
+                              ? 'Adicionar contato'
+                              : 'Salvar alterações'}
+                    </Button>
+                </ModalFooter>
+            </form>
+        </Modal>
+    );
+}
 
-            {tab === 'mensagens' && (
-                <section className="grid gap-4 lg:grid-cols-[300px_1fr]">
-                    <div className="glass-panel space-y-1 self-start rounded-[22px] p-2">
-                        {data.templates.map((template) => {
-                            const active = selectedTemplate?.id === template.id;
+function MessageModal({
+    contact,
+    templates,
+    pending,
+    onClose,
+    onTouched,
+}: {
+    contact: Contact;
+    templates: Template[];
+    pending: boolean;
+    onClose(): void;
+    onTouched(): Promise<void>;
+}) {
+    const [templateId, setTemplateId] = useState(templates[0]?.id ?? '');
+    const template = templates.find((item) => item.id === templateId);
+    const [text, setText] = useState(template ? fill(template.body, contact) : '');
+    const [copied, setCopied] = useState(false);
+    return (
+        <Modal open onClose={onClose} labelledBy="message-modal-title">
+            <ModalHeader
+                eyebrow="Prospecção"
+                title={`Mensagem para ${contact.name.split(' ')[0]}`}
+                description="Escolha a mensagem pronta, ajuste se quiser e copie."
+                titleId="message-modal-title"
+                onClose={onClose}
+            />
+            <ModalBody className="space-y-4">
+                <div className="text-[13px] font-semibold">
+                    Mensagem pronta
+                    <div className="mt-2">
+                        <CustomSelect
+                            name="message-template"
+                            value={templateId}
+                            options={templates.map((item) => ({
+                                value: item.id,
+                                label: `${item.name} · ${item.touchLabel}`,
+                            }))}
+                            onValueChange={(value) => {
+                                setTemplateId(value);
+                                const next = templates.find((item) => item.id === value);
+                                setText(next ? fill(next.body, contact) : '');
+                                setCopied(false);
+                            }}
+                        />
+                    </div>
+                </div>
+                <textarea
+                    aria-label="Texto da mensagem"
+                    className="min-h-48 w-full resize-y rounded-2xl border border-border bg-[var(--control-bg)] p-4 text-[13px] leading-6 outline-none transition focus:border-brand/70"
+                    value={text}
+                    onChange={(event) => {
+                        setText(event.target.value);
+                        setCopied(false);
+                    }}
+                />
+            </ModalBody>
+            <ModalFooter>
+                <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={async () => {
+                        try {
+                            await navigator.clipboard.writeText(text);
+                            setCopied(true);
+                        } catch {
+                            showToast({
+                                tone: 'error',
+                                description: 'Não consegui copiar. Selecione o texto manualmente.',
+                            });
+                        }
+                    }}
+                >
+                    <Icon name={copied ? 'check' : 'copy'} className="size-3.5" />
+                    {copied ? 'Copiado!' : 'Copiar'}
+                </Button>
+                <Button
+                    type="button"
+                    variant="primary"
+                    disabled={pending}
+                    onClick={() => void onTouched()}
+                >
+                    <Icon name="check" className="size-3.5" />
+                    Enviei, registrar toque
+                </Button>
+            </ModalFooter>
+        </Modal>
+    );
+}
+
+function TemplatesModal({
+    templates,
+    pending,
+    onClose,
+    onSave,
+}: {
+    templates: Template[];
+    pending: boolean;
+    onClose(): void;
+    onSave(template: Template, text: string): Promise<boolean>;
+}) {
+    const [selectedId, setSelectedId] = useState(templates[0]?.id ?? '');
+    const selected = templates.find((item) => item.id === selectedId);
+    const [text, setText] = useState(selected?.body ?? '');
+    const dirty = selected !== undefined && text !== selected.body;
+    return (
+        <Modal open onClose={onClose} labelledBy="templates-modal-title" maxWidth="max-w-4xl">
+            <ModalHeader
+                eyebrow="Prospecção"
+                title="Mensagens prontas"
+                description="Textos usados para copiar na hora de falar com cada contato."
+                titleId="templates-modal-title"
+                onClose={onClose}
+            />
+            <ModalBody>
+                <div className="grid gap-4 md:grid-cols-[240px_1fr]">
+                    <div className="space-y-1">
+                        {templates.map((template) => {
+                            const active = template.id === selectedId;
                             return (
                                 <button
                                     key={template.id}
                                     type="button"
                                     aria-pressed={active}
+                                    onClick={() => {
+                                        setSelectedId(template.id);
+                                        setText(template.body);
+                                    }}
                                     className={`w-full rounded-xl px-3.5 py-3 text-left transition ${
                                         active
                                             ? 'bg-surface-muted text-foreground'
                                             : 'text-muted hover:bg-foreground/[0.04] hover:text-foreground'
                                     }`}
-                                    onClick={() => {
-                                        setSelectedTemplate(template);
-                                        setTemplatePreview('');
-                                    }}
                                 >
                                     <span className="block text-[13px] font-semibold">
                                         {template.name}
@@ -555,142 +968,77 @@ export function ProspectingManager() {
                             );
                         })}
                     </div>
-                    {selectedTemplate !== null && (
-                        <div className="glass-panel space-y-4 rounded-[22px] p-5 sm:p-6">
-                            <div className="flex flex-wrap items-center justify-between gap-3">
-                                <div>
-                                    <h3 className="text-[15px] font-semibold">
-                                        {selectedTemplate.name}
-                                    </h3>
-                                    <p className="mt-0.5 text-[12px] text-muted">
-                                        {selectedTemplate.touchLabel}
-                                    </p>
-                                </div>
-                                <Button
-                                    type="button"
-                                    variant="secondary"
-                                    className="!h-10"
-                                    onClick={() =>
-                                        void copyTemplate(selectedTemplate, null, editingBody)
-                                    }
-                                >
-                                    <Icon
-                                        name={
-                                            copied === `${selectedTemplate.id}:nada`
-                                                ? 'check'
-                                                : 'copy'
-                                        }
-                                        className="size-4"
-                                    />
-                                    {copied === `${selectedTemplate.id}:nada`
-                                        ? 'Copiado!'
-                                        : 'Copiar mensagem'}
-                                </Button>
-                            </div>
-                            <textarea
-                                className="min-h-56 w-full resize-y rounded-2xl border border-border bg-[var(--control-bg)] p-4 text-[13px] leading-6 outline-none transition focus:border-brand/70"
-                                value={editingBody}
-                                onChange={(event) => setTemplatePreview(event.target.value)}
-                            />
-                            <div className="flex flex-wrap items-center justify-between gap-3">
-                                <p className="max-w-xl text-[11px] leading-5 text-muted">
-                                    Variáveis: {'{{nome}}'} vira o primeiro nome do contato e{' '}
-                                    {'{{produto}}'} o produto dele quando você copia na Fila de
-                                    hoje.
-                                </p>
-                                <Button
-                                    type="button"
-                                    variant="primary"
-                                    className="!h-10"
-                                    disabled={pending || templatePreview === ''}
-                                    onClick={async () => {
-                                        const ok = await mutate(
-                                            `/templates/${selectedTemplate.id}`,
-                                            'PATCH',
-                                            { body: editingBody },
-                                        );
-                                        if (ok) {
-                                            setTemplatePreview('');
-                                            showToast({
-                                                tone: 'success',
-                                                description: 'Mensagem salva.',
-                                            });
-                                        }
-                                    }}
-                                >
-                                    Salvar alterações
-                                </Button>
-                            </div>
-                        </div>
-                    )}
-                </section>
-            )}
-
-            <Modal
-                open={removing !== null}
-                onClose={closeRemoval}
-                labelledBy="remove-contact-title"
-                maxWidth="max-w-md"
-            >
-                <ModalHeader
-                    eyebrow="Prospecção"
-                    title={`Remover ${removing?.name ?? 'contato'}?`}
-                    description="O contato sai da lista e da fila. Essa ação não pode ser desfeita."
-                    titleId="remove-contact-title"
-                    onClose={closeRemoval}
-                />
-                <ModalFooter>
-                    <Button type="button" variant="secondary" onClick={closeRemoval}>
-                        Manter
-                    </Button>
-                    <Button
-                        type="button"
-                        variant="danger"
-                        disabled={pending}
-                        onClick={async () => {
-                            if (removing === null) return;
-                            const ok = await mutate(`/contacts/${removing.id}`, 'DELETE');
-                            if (ok) setRemoving(null);
-                        }}
-                    >
-                        Remover
-                    </Button>
-                </ModalFooter>
-            </Modal>
-        </div>
+                    <div className="space-y-2">
+                        <textarea
+                            aria-label="Texto da mensagem pronta"
+                            className="min-h-64 w-full resize-y rounded-2xl border border-border bg-[var(--control-bg)] p-4 text-[13px] leading-6 outline-none transition focus:border-brand/70"
+                            value={text}
+                            onChange={(event) => setText(event.target.value)}
+                        />
+                        <p className="text-[11px] leading-5 text-muted">
+                            Variáveis: {'{{nome}}'} vira o primeiro nome do contato e{' '}
+                            {'{{produto}}'} o produto dele.
+                        </p>
+                    </div>
+                </div>
+            </ModalBody>
+            <ModalFooter>
+                <Button type="button" variant="secondary" onClick={onClose}>
+                    Fechar
+                </Button>
+                <Button
+                    type="button"
+                    variant="primary"
+                    disabled={pending || !dirty || text.trim() === ''}
+                    onClick={() => selected && void onSave(selected, text)}
+                    className="px-6"
+                >
+                    {pending ? 'Salvando...' : 'Salvar mensagem'}
+                </Button>
+            </ModalFooter>
+        </Modal>
     );
 }
 
-function ContactHeading({ contact, due = false }: { contact: Contact; due?: boolean }) {
+function ActionButton({
+    label,
+    icon,
+    danger = false,
+    disabled = false,
+    onClick,
+}: {
+    label: string;
+    icon: IconName;
+    danger?: boolean;
+    disabled?: boolean;
+    onClick(): void;
+}) {
     return (
-        <div className="min-w-0 space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[14px] font-semibold">{contact.name}</span>
-                <StageBadge stage={contact.stage} />
-                {due && (
-                    <span className="inline-flex min-h-6 items-center rounded-full bg-warning/10 px-2.5 py-0.5 text-[10px] font-semibold text-warning">
-                        Falar hoje
-                    </span>
-                )}
-            </div>
-            {(contact.handle !== null || contact.productNote !== null) && (
-                <p className="truncate text-[12px] text-muted">
-                    {[
-                        contact.handle,
-                        contact.productNote === null ? null : `Produto: ${contact.productNote}`,
-                    ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                </p>
-            )}
-        </div>
+        <span className="group/action relative inline-flex">
+            <Button
+                type="button"
+                onClick={onClick}
+                disabled={disabled}
+                aria-label={label}
+                className={`inline-grid size-8 place-items-center rounded-xl transition ${danger ? 'text-muted hover:bg-[#fff0f2] hover:text-danger' : 'text-muted hover:bg-brand-soft/70 hover:text-brand-strong'}`}
+            >
+                <Icon name={icon} className="size-3.5" />
+            </Button>
+            <span
+                role="tooltip"
+                className="product-action-tooltip pointer-events-none absolute bottom-[calc(100%+7px)] right-0 z-20 whitespace-nowrap rounded-lg border border-white/10 px-2.5 py-1.5 text-[12px] font-medium text-white opacity-0 backdrop-blur-xl transition duration-200 group-hover/action:-translate-y-0.5 group-hover/action:opacity-100 group-focus-within/action:-translate-y-0.5 group-focus-within/action:opacity-100"
+            >
+                {label}
+                <span className="product-action-tooltip-arrow absolute -bottom-1 right-3 size-2 rotate-45" />
+            </span>
+        </span>
     );
 }
 
 function ProspectingSkeleton() {
     return (
-        <div className="page-skeleton space-y-6" role="status" aria-label="Carregando">
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <div className="page-skeleton" role="status" aria-label="Carregando">
+            <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
                 {[0, 1, 2, 3].map((item) => (
                     <div key={item} className="glass-panel space-y-3 rounded-[24px] p-5">
                         <span className="skeleton-block block h-3 w-20 rounded-full" />
@@ -699,14 +1047,48 @@ function ProspectingSkeleton() {
                     </div>
                 ))}
             </div>
-            <span className="skeleton-block block h-10 w-80 max-w-full rounded-xl" />
-            {[0, 1, 2].map((row) => (
-                <div key={row} className="glass-panel space-y-3 rounded-[22px] p-5">
-                    <span className="skeleton-block block h-3.5 w-48 rounded-full" />
-                    <span className="skeleton-block block h-2.5 w-64 rounded-full" />
-                    <span className="skeleton-block block h-9 w-72 max-w-full rounded-full" />
-                </div>
-            ))}
+            <span className="skeleton-block mb-4 block h-[64px] w-full rounded-[22px]" />
+            <div className="overflow-hidden rounded-[28px] border border-border bg-surface">
+                {[0, 1, 2, 3, 4, 5].map((row) => (
+                    <div
+                        key={row}
+                        className="flex items-center gap-4 border-b border-border/70 px-5 py-4 last:border-b-0"
+                    >
+                        <span className="skeleton-block size-10 shrink-0 rounded-[13px]" />
+                        <span className="flex-1 space-y-2">
+                            <span className="skeleton-block block h-3 w-1/4 rounded-full" />
+                            <span className="skeleton-block block h-2.5 w-1/3 rounded-full" />
+                        </span>
+                        <span className="skeleton-block hidden h-6 w-24 rounded-full sm:block" />
+                    </div>
+                ))}
+            </div>
         </div>
     );
+}
+
+function channelLabel(value: string) {
+    return CHANNELS.find((channel) => channel.value === value)?.label ?? value;
+}
+
+function initials(name: string) {
+    return (
+        name
+            .split(/\s+/)
+            .filter(Boolean)
+            .slice(0, 2)
+            .map((part) => part[0]?.toUpperCase())
+            .join('') || '?'
+    );
+}
+
+function shortDate(value: string | null) {
+    if (value === null) return '—';
+    return new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' }).format(
+        new Date(value),
+    );
+}
+
+function normalize(value: string) {
+    return value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
