@@ -56,7 +56,7 @@ export default async function PartnerRegisterPage({
             </p>
             <p className="mt-5 text-center text-[13px] text-[#6a6e73]">
                 Já tem uma conta?{' '}
-                <Link href="/login" className="auth-link">
+                <Link href="/login?next=/partners" className="auth-link">
                     Entrar
                 </Link>
             </p>

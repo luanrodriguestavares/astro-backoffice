@@ -7,6 +7,8 @@ import {
     GOOGLE_CALLBACK_PATH,
     GOOGLE_OAUTH_CLIENT_ID,
     GOOGLE_STATE_COOKIE,
+    isPartnersPath,
+    safeNextPath,
 } from '@/lib/auth/google';
 import { applySessionCookies } from '@/lib/auth/session';
 import { TERMS_VERSION } from '@/lib/legal/terms';
@@ -16,8 +18,10 @@ interface GoogleFlowState {
     state: string;
     nonce: string;
     invite?: string;
-    /** Entrada pelo Astro Partners: conta nova nasce sem empresa. */
+    /** Entrada pelo Astro Partners: conta nova nasce sem empresa e vai direto para /partners. */
     partner?: boolean;
+    /** Destino interno após autenticação (ex.: /partners). */
+    next?: string;
     /** Código de indicação guardado desde a landing (cookie astro_ref). */
     ref?: string;
     /** Login iniciado pelo Astro Desktop: a sessão volta para o app pelo loopback local. */
@@ -29,7 +33,8 @@ export function GET(request: Request) {
     const url = new URL(request.url);
     const invite = url.searchParams.get('invite')?.trim().slice(0, 512) || undefined;
     const desktop = desktopHandoff(url.searchParams);
-    const partner = url.searchParams.get('partner') === '1';
+    const next = safeNextPath(url.searchParams.get('next'));
+    const partner = url.searchParams.get('partner') === '1' || isPartnersPath(next);
     const ref = normalizeReferralCode(
         url.searchParams.get('ref') ??
             getCookie(request.headers.get('cookie') ?? '', REFERRAL_COOKIE),
@@ -39,6 +44,7 @@ export function GET(request: Request) {
         nonce: randomToken(),
         ...(invite ? { invite } : {}),
         ...(partner ? { partner } : {}),
+        ...(next ? { next } : {}),
         ...(ref && !partner ? { ref } : {}),
         ...(desktop ? { desktop } : {}),
     };
@@ -69,13 +75,14 @@ export function GET(request: Request) {
 export async function POST(request: Request) {
     const form = await request.formData();
     const flow = decodeFlow(getCookie(request.headers.get('cookie') ?? '', GOOGLE_STATE_COOKIE));
-    if (form.get('error') !== null) return googleError(request, 'Login com Google cancelado.');
+    if (form.get('error') !== null)
+        return googleError(request, 'Login com Google cancelado.', flow);
     const state = String(form.get('state') ?? '');
     const credential = String(form.get('id_token') ?? '');
     if (flow === undefined || state === '' || state !== flow.state)
         return googleError(request, 'Sua sessão de login expirou. Tente novamente.');
     if (credential.length < 100 || tokenNonce(credential) !== flow.nonce)
-        return googleError(request, 'Resposta inválida do Google.');
+        return googleError(request, 'Resposta inválida do Google.', flow);
     const invitationToken = flow.invite;
 
     try {
@@ -100,28 +107,31 @@ export async function POST(request: Request) {
             return googleError(
                 request,
                 (payload as ProblemDetails).detail || 'Não foi possível entrar com o Google.',
+                flow,
             );
 
         let session = (payload as ApiEnvelope<SessionData>).data;
         if (invitationToken && response.status !== 201) {
             const invitedSession = await acceptInvitation(session, invitationToken);
             if (invitedSession === undefined)
-                return googleError(request, 'Este convite não está mais disponível.');
+                return googleError(request, 'Este convite não está mais disponível.', flow);
             session = invitedSession;
         }
-        // Sem empresa: admin da plataforma ou conta do Astro Partners; a raiz decide.
+        // Fluxo iniciado no Astro Partners sempre entra pelo painel de parceiros, mesmo se a conta já tiver empresa.
         const destination =
-            session.organization === undefined
-                ? flow.partner
-                    ? '/partners'
-                    : '/'
-                : response.status === 201 && !invitationToken
-                  ? '/dashboard?onboarding=appearance'
-                  : '/dashboard';
+            flow.partner && !invitationToken
+                ? flow.next && isPartnersPath(flow.next)
+                    ? flow.next
+                    : '/partners'
+                : session.organization === undefined
+                  ? (flow.next ?? '/')
+                  : response.status === 201 && !invitationToken
+                    ? '/dashboard?onboarding=appearance'
+                    : (flow.next ?? '/dashboard');
         if (flow.desktop) return desktopHandoffPage(flow.desktop, destination, session);
         return sameSiteRedirect(destination, session);
     } catch {
-        return googleError(request, 'O login com Google está indisponível no momento.');
+        return googleError(request, 'O login com Google está indisponível no momento.', flow);
     }
 }
 
@@ -225,9 +235,11 @@ function escapeHtml(value: string) {
         .replaceAll('>', '&gt;');
 }
 
-function googleError(request: Request, message: string) {
-    const url = new URL('/login', request.url);
+function googleError(request: Request, message: string, flow?: GoogleFlowState) {
+    const target = flow?.partner && !flow.next ? '/register/partner' : '/login';
+    const url = new URL(target, request.url);
     url.searchParams.set('error', message);
+    if (flow?.next && target === '/login') url.searchParams.set('next', flow.next);
     return clearFlow(NextResponse.redirect(url, 303));
 }
 

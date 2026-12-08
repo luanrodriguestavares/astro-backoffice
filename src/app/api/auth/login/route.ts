@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { forwardedClientIp } from '@/lib/api/client-ip';
 import { astroApiUrl } from '@/lib/api/config';
 import type { ApiEnvelope, ProblemDetails, SessionData } from '@/lib/api/types';
+import { isPartnersPath, safeNextPath } from '@/lib/auth/google';
 import { authenticatedRedirect, rememberLoginEmail } from '@/lib/auth/session';
 
 export async function POST(request: Request) {
@@ -11,8 +12,9 @@ export async function POST(request: Request) {
     const password = String(form.get('password') ?? '');
     const remember = form.get('remember') === 'on';
     const invitationToken = String(form.get('invitationToken') ?? '').trim();
+    const nextPath = safeNextPath(String(form.get('next') ?? ''));
     if (email.length === 0 || password.length === 0)
-        return loginError(request, 'Informe e-mail e senha.');
+        return loginError(request, 'Informe e-mail e senha.', nextPath);
 
     try {
         const response = await fetch(`${astroApiUrl()}/api/v1/auth/login`, {
@@ -27,7 +29,7 @@ export async function POST(request: Request) {
         });
         const payload = (await response.json()) as ApiEnvelope<SessionData> | ProblemDetails;
         if (!response.ok)
-            return loginError(request, 'Não foi possível entrar. Confira seus dados.');
+            return loginError(request, 'Não foi possível entrar. Confira seus dados.', nextPath);
 
         let session = (payload as ApiEnvelope<SessionData>).data;
         if (invitationToken) {
@@ -36,6 +38,7 @@ export async function POST(request: Request) {
                 return loginError(
                     request,
                     'Este convite não é válido para o e-mail informado ou não está mais disponível.',
+                    nextPath,
                 );
             session = invitedSession;
         }
@@ -63,24 +66,39 @@ export async function POST(request: Request) {
             });
             if (admin.ok)
                 return rememberLoginEmail(
-                    authenticatedRedirect(request, session, '/admin', remember),
+                    authenticatedRedirect(
+                        request,
+                        session,
+                        isPartnersPath(nextPath) ? nextPath! : '/admin',
+                        remember,
+                    ),
                     email,
                     remember,
                 );
             // Conta sem empresa e sem admin: é uma conta do Astro Partners.
             return rememberLoginEmail(
-                authenticatedRedirect(request, session, '/partners', remember),
+                authenticatedRedirect(
+                    request,
+                    session,
+                    isPartnersPath(nextPath) ? nextPath! : '/partners',
+                    remember,
+                ),
                 email,
                 remember,
             );
         }
         return rememberLoginEmail(
-            authenticatedRedirect(request, session, '/dashboard', remember),
+            authenticatedRedirect(
+                request,
+                session,
+                !invitationToken && nextPath ? nextPath : '/dashboard',
+                remember,
+            ),
             email,
             remember,
         );
     } catch {
-        return loginError(request, 'A API do Astro está indisponível no momento.');
+        return loginError(request, 'A API do Astro está indisponível no momento.', nextPath);
     }
 }
 
@@ -117,10 +135,11 @@ async function acceptInvitation(
     return ((await switched.json()) as ApiEnvelope<SessionData>).data;
 }
 
-function loginError(request: Request, message: string) {
+function loginError(request: Request, message: string, nextPath?: string) {
     const url = new URL('/login', request.url);
     url.searchParams.set('error', message);
     const invitation = new URL(request.url).searchParams.get('invite');
     if (invitation) url.searchParams.set('invite', invitation);
+    if (nextPath) url.searchParams.set('next', nextPath);
     return NextResponse.redirect(url, 303);
 }

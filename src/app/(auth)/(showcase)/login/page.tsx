@@ -7,6 +7,7 @@ import { GoogleLoginButton } from '@/components/auth/google-login-button';
 import { LoginForm } from '@/components/auth/login-form';
 import { PasswordInput } from '@/components/auth/password-input';
 import { Icon, type IconName } from '@/components/ui/icon';
+import { isPartnersPath, safeNextPath } from '@/lib/auth/google';
 import { LOGIN_EMAIL_COOKIE } from '@/lib/auth/session';
 
 export const metadata: Metadata = { title: 'Entrar' };
@@ -14,9 +15,17 @@ export const metadata: Metadata = { title: 'Entrar' };
 export default async function LoginPage({
     searchParams,
 }: {
-    searchParams: Promise<{ error?: string; expired?: string; message?: string; invite?: string }>;
+    searchParams: Promise<{
+        error?: string;
+        expired?: string;
+        message?: string;
+        invite?: string;
+        next?: string;
+    }>;
 }) {
-    const { error, expired, message, invite } = await searchParams;
+    const { error, expired, message, invite, next } = await searchParams;
+    const safeNext = safeNextPath(next);
+    const partnerContext = !invite && isPartnersPath(safeNext);
     const rememberedEmail = (await cookies()).get(LOGIN_EMAIL_COOKIE)?.value;
     const inviteQuery = invite ? `?invite=${encodeURIComponent(invite)}` : '';
     const feedback =
@@ -34,6 +43,7 @@ export default async function LoginPage({
             </p>
             <LoginForm action={`/api/auth/login${inviteQuery}`}>
                 {invite && <input type="hidden" name="invitationToken" value={invite} />}
+                {safeNext && <input type="hidden" name="next" value={safeNext} />}
                 <Field label="E-mail" icon="mail">
                     <input
                         name="email"
@@ -75,13 +85,20 @@ export default async function LoginPage({
                 ou use sua conta Google
                 <span className="h-px flex-1 bg-[#e6e8eb]" />
             </div>
-            <GoogleLoginButton invitationToken={invite} />
+            <GoogleLoginButton
+                invitationToken={invite}
+                nextPath={safeNext}
+                partner={partnerContext}
+            />
             <p
                 style={{ animationDelay: '220ms' }}
                 className="auth-swap mt-6 text-center text-[13px] text-[#6a6e73]"
             >
                 Ainda não usa o Astro?{' '}
-                <Link href={`/register${inviteQuery}`} className="auth-link">
+                <Link
+                    href={partnerContext ? '/register/partner' : `/register${inviteQuery}`}
+                    className="auth-link"
+                >
                     Criar uma conta
                 </Link>
             </p>

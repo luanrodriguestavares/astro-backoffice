@@ -9,11 +9,13 @@ import { GOOGLE_CALLBACK_PATH } from '@/lib/auth/google';
 export function GoogleLoginButton({
     invitationToken,
     referralCode,
+    nextPath,
     partner = false,
     label = 'Continuar com o Google',
 }: {
     invitationToken?: string | undefined;
     referralCode?: string | undefined;
+    nextPath?: string | undefined;
     /** Cadastro pelo Astro Partners: conta sem empresa. */
     partner?: boolean;
     label?: string;
@@ -21,6 +23,7 @@ export function GoogleLoginButton({
     const params = new URLSearchParams();
     if (invitationToken) params.set('invite', invitationToken);
     if (referralCode) params.set('ref', referralCode);
+    if (nextPath) params.set('next', nextPath);
     if (partner) params.set('partner', '1');
     const query = params.toString();
     const href = query ? `${GOOGLE_CALLBACK_PATH}?${query}` : GOOGLE_CALLBACK_PATH;
