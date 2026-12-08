@@ -94,6 +94,8 @@ export interface PlatformBillingAccount {
     /** false quando a Stripe não respondeu: o painel avisa em vez de mostrar vazio. */
     available: boolean;
     card: { brand: string; last4: string; expMonth: number | null; expYear: number | null } | null;
+    /** Portal do assinante no checkout do Astro (cobrança pelo próprio Astro). */
+    manageUrl?: string | null;
     invoices: Array<{
         id: string;
         number: string | null;
@@ -107,6 +109,8 @@ export interface PlatformBillingAccount {
 }
 
 export interface PlatformBillingSummary {
+    /** `astro`: os planos são pagos no checkout do próprio Astro. `stripe`: legado. */
+    billingProvider?: 'astro' | 'stripe';
     billingConfigured: boolean;
     subscription: {
         id: string;

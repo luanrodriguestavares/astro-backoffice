@@ -41,8 +41,12 @@ export function PlatformBillingManager({
     const [preparingCard, setPreparingCard] = useState(false);
     const [resuming, setResuming] = useState(false);
     const closeCardUpdate = useCallback(() => setCardUpdate(null), []);
+    // Pelo próprio Astro, o pagamento acontece no checkout do Astro (cartão ou Pix) e o
+    // assinante gerencia tudo no portal; a Stripe (legado) usa o formulário embutido.
+    const astroBilling = summary.billingProvider === 'astro';
     const providerManaged =
-        subscription.billingProvider === 'stripe' && subscription.providerSubscriptionId !== null;
+        subscription.billingProvider === (astroBilling ? 'astro' : 'stripe') &&
+        subscription.providerSubscriptionId !== null;
     const returnedSetup = useRef(false);
 
     // Volta de uma autenticação 3DS com redirecionamento: conclui a troca do cartão.
@@ -113,15 +117,35 @@ export function PlatformBillingManager({
                 body: JSON.stringify({ planCode: plan.code }),
             });
             const payload = (await response.json()) as {
-                data?: {
-                    clientSecret: string | null;
-                    publishableKey: string;
-                    status: 'requires_payment' | 'updated';
-                };
+                data?:
+                    | {
+                          provider: 'astro';
+                          status: 'requires_payment' | 'updated';
+                          url: string | null;
+                      }
+                    | {
+                          provider?: undefined;
+                          clientSecret: string | null;
+                          publishableKey: string;
+                          status: 'requires_payment' | 'updated';
+                      };
                 detail?: string;
             };
             if (!response.ok || payload.data === undefined)
                 throw new Error(payload.detail ?? 'Não foi possível preparar a cobrança.');
+            if (payload.data.provider === 'astro') {
+                if (payload.data.status === 'requires_payment' && payload.data.url) {
+                    // Checkout do próprio Astro: volta ao painel com o plano ativo pelos eventos.
+                    window.location.assign(payload.data.url);
+                    return;
+                }
+                showToast({
+                    tone: 'success',
+                    description: 'Plano atualizado. Os novos dados aparecerão em instantes.',
+                });
+                window.location.reload();
+                return;
+            }
             if (payload.data.status === 'updated' || payload.data.clientSecret === null) {
                 showToast({
                     tone: 'success',
@@ -239,6 +263,7 @@ export function PlatformBillingManager({
                 <div className="space-y-5">
                     <PaymentMethodPanel
                         account={account}
+                        astroBilling={astroBilling}
                         providerManaged={providerManaged}
                         canManage={canManage}
                         cancelAtPeriodEnd={subscription.cancelAtPeriodEnd}
@@ -258,7 +283,9 @@ export function PlatformBillingManager({
                                 Escolha seu plano
                             </h2>
                             <p className="mt-1 text-[13px] text-muted">
-                                O cartão é preenchido sem sair do painel do Astro.
+                                {astroBilling
+                                    ? 'Você paga no checkout do Astro, com cartão ou Pix.'
+                                    : 'O cartão é preenchido sem sair do painel do Astro.'}
                             </p>
                         </div>
                         <div className="grid lg:grid-cols-3 lg:divide-x lg:divide-border">
@@ -322,7 +349,9 @@ export function PlatformBillingManager({
                                                     : alreadySubscribed
                                                       ? 'Plano atual'
                                                       : current
-                                                        ? 'Cadastrar cartão'
+                                                        ? astroBilling
+                                                            ? 'Assinar'
+                                                            : 'Cadastrar cartão'
                                                         : plan.pricingType === 'custom'
                                                           ? 'Fale com a Astro'
                                                           : 'Escolher plano'}
@@ -571,6 +600,7 @@ function CardUpdateForm() {
 
 function PaymentMethodPanel({
     account,
+    astroBilling,
     providerManaged,
     canManage,
     cancelAtPeriodEnd,
@@ -582,6 +612,7 @@ function PaymentMethodPanel({
     onResume,
 }: {
     account?: PlatformBillingAccount;
+    astroBilling: boolean;
     providerManaged: boolean;
     canManage: boolean;
     cancelAtPeriodEnd: boolean;
@@ -604,7 +635,22 @@ function PaymentMethodPanel({
                     <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
                         Forma de pagamento
                     </p>
-                    {!providerManaged ? (
+                    {astroBilling ? (
+                        <>
+                            <p className="mt-1 text-[14px] font-semibold">
+                                {providerManaged
+                                    ? 'Cartão ou Pix, pelo checkout do Astro'
+                                    : 'Nenhuma assinatura ativa'}
+                            </p>
+                            <p className="mt-0.5 text-[12px] text-muted">
+                                {!providerManaged
+                                    ? 'Escolha um plano abaixo para assinar com cartão ou Pix.'
+                                    : cancelAtPeriodEnd
+                                      ? `Cancelamento agendado: acesso até ${date(periodEndsAt)}`
+                                      : `Próxima cobrança em ${date(periodEndsAt)}`}
+                            </p>
+                        </>
+                    ) : !providerManaged ? (
                         <>
                             <p className="mt-1 text-[14px] font-semibold">
                                 Nenhum cartão cadastrado
@@ -642,7 +688,33 @@ function PaymentMethodPanel({
                         </>
                     )}
                 </div>
-                {providerManaged && (
+                {astroBilling && providerManaged && (
+                    <div className="flex flex-wrap items-center gap-2">
+                        {account?.manageUrl && (
+                            <a
+                                href={account.manageUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex h-10 items-center rounded-xl border border-border bg-white px-4 text-[13px] font-semibold hover:bg-surface-muted"
+                            >
+                                Gerenciar assinatura
+                            </a>
+                        )}
+                        {!cancelAtPeriodEnd && (
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                className="!h-10 text-danger hover:text-danger"
+                                disabled={!canManage}
+                                title={adminOnly ?? 'Interromper as próximas cobranças'}
+                                onClick={onCancel}
+                            >
+                                Cancelar assinatura
+                            </Button>
+                        )}
+                    </div>
+                )}
+                {!astroBilling && providerManaged && (
                     <div className="flex flex-wrap items-center gap-2">
                         <Button
                             type="button"

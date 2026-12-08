@@ -52,14 +52,36 @@ const limitedFeatures = [
     },
 ] as const;
 
+/** Total aprovado hoje (fuso de São Paulo), para o resumo da bandeja do Astro Desktop. */
+export interface ReceivedToday {
+    amountMinor: number;
+    currency: string;
+    count: number;
+}
+
 export async function getRecentNotifications(limit = 30) {
+    return (await getNotificationFeed(limit)).items;
+}
+
+export async function getNotificationFeed(
+    limit = 30,
+): Promise<{ items: NotificationItem[]; receivedToday?: ReceivedToday }> {
     const organization = await safelyOne(() =>
         apiFetch<Organization>('/api/v1/organizations/current'),
     );
     const permissions = new Set(organization?.permissions ?? []);
     const can = (permission: string) => permissions.has(permission);
+    let paymentsLoaded = false;
     const [payments, subscriptions, refunds, checkouts, products, planUsage] = await Promise.all([
-        can('payments.read') ? safely(() => apiFetch<Payment[]>('/api/v1/payments')) : [],
+        can('payments.read')
+            ? apiFetch<Payment[]>('/api/v1/payments').then(
+                  (value) => {
+                      paymentsLoaded = true;
+                      return value;
+                  },
+                  () => [] as Payment[],
+              )
+            : [],
         can('subscriptions.read')
             ? safely(() => apiFetch<Subscription[]>('/api/v1/subscriptions'))
             : [],
@@ -87,7 +109,7 @@ export async function getRecentNotifications(limit = 30) {
         items.push({
             id: `payment-${payment.id}`,
             title: 'Pagamento aprovado',
-            description: `Pedido ${payment.orderId ?? payment.id} foi confirmado.`,
+            description: `${money(payment.amountMinor, payment.currency)} recebido · Pedido ${payment.orderId ?? payment.id}`,
             createdAt: payment.approvedAt ?? payment.createdAt,
             href: '/payments',
             icon: 'check',
@@ -99,7 +121,7 @@ export async function getRecentNotifications(limit = 30) {
         items.push({
             id: `subscription-${subscription.id}`,
             title: 'Nova assinatura',
-            description: `A assinatura ${subscription.id} foi criada.`,
+            description: `${money(subscription.amountMinor, subscription.currency)} por ciclo · Assinatura ${subscription.id}`,
             createdAt: subscription.createdAt,
             href: '/subscriptions',
             icon: 'repeat',
@@ -112,7 +134,7 @@ export async function getRecentNotifications(limit = 30) {
         items.push({
             id: `refund-${refund.id}`,
             title: 'Reembolso processado',
-            description: `O pagamento ${refund.paymentId} foi reembolsado.`,
+            description: `${money(refund.amountMinor, refund.currency)} reembolsado · Pagamento ${refund.paymentId}`,
             createdAt: refund.completedAt ?? refund.createdAt,
             href: '/refunds',
             icon: 'refund',
@@ -163,12 +185,66 @@ export async function getRecentNotifications(limit = 30) {
         });
     }
 
-    return items
+    const sorted = items
         .sort(
             (left, right) =>
                 new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime(),
         )
         .slice(0, Math.max(1, Math.min(limit, 50)));
+    return {
+        items: sorted,
+        // Sem permissão de pagamentos (ou com a consulta falhando) não há resumo: a bandeja
+        // mantém o último valor em vez de mostrar zero.
+        ...(can('payments.read') && paymentsLoaded
+            ? { receivedToday: receivedToday(payments) }
+            : {}),
+    };
+}
+
+/** Pagamentos aprovados hoje no fuso de São Paulo, já descontados os reembolsos. */
+function receivedToday(payments: Payment[]): ReceivedToday {
+    const today = saoPauloDay(new Date());
+    const approved = payments.filter(
+        (payment) =>
+            (approvedPaymentStatuses.has(payment.status) ||
+                payment.status === 'partially_refunded') &&
+            saoPauloDay(new Date(payment.approvedAt ?? payment.createdAt)) === today,
+    );
+    // Moeda principal do dia (normalmente BRL): somar moedas diferentes não faz sentido.
+    const currency =
+        approved.find((payment) => payment.currency === 'BRL')?.currency ??
+        approved[0]?.currency ??
+        'BRL';
+    const sameCurrency = approved.filter((payment) => payment.currency === currency);
+    return {
+        amountMinor: sameCurrency.reduce(
+            (sum, payment) => sum + Math.max(0, payment.amountMinor - payment.refundedMinor),
+            0,
+        ),
+        currency,
+        count: sameCurrency.length,
+    };
+}
+
+function saoPauloDay(value: Date) {
+    return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Sao_Paulo',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    }).format(value);
+}
+
+function money(amountMinor: number, currency: string) {
+    try {
+        return new Intl.NumberFormat('pt-BR', { style: 'currency', currency }).format(
+            amountMinor / 100,
+        );
+    } catch {
+        return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
+            amountMinor / 100,
+        );
+    }
 }
 
 interface PlanFeatureStatus {

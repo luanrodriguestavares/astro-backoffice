@@ -6,12 +6,15 @@ import { apiFetch, AstroApiError } from '@/lib/api/server';
 export async function POST(request: Request) {
     try {
         const body = (await request.json()) as unknown;
-        const result = await apiFetch<{
-            clientSecret: string | null;
-            publishableKey: string;
-            subscriptionId: string;
-            status: 'requires_payment' | 'updated';
-        }>('/api/v1/platform/billing/checkout', {
+        const result = await apiFetch<
+            | { provider: 'astro'; status: 'requires_payment' | 'updated'; url: string | null }
+            | {
+                  clientSecret: string | null;
+                  publishableKey: string;
+                  subscriptionId: string;
+                  status: 'requires_payment' | 'updated';
+              }
+        >('/api/v1/platform/billing/checkout', {
             method: 'POST',
             body: JSON.stringify(body),
         });
