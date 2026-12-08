@@ -75,8 +75,12 @@ function availableGateways() {
     const enabled = process.env.GATEWAY_PROVIDERS_ENABLED?.split(',')
         .map((provider) => provider.trim())
         .filter(Boolean);
-    if (enabled === undefined || enabled.length === 0) return gateways;
-    return gateways.filter((gateway) => enabled.includes(gateway.provider));
+    const abacatePayEnabled = process.env.ABACATE_PAY_ENABLED === 'true';
+    const featureEnabled = gateways.filter(
+        (gateway) => gateway.provider !== 'abacate_pay' || abacatePayEnabled,
+    );
+    if (enabled === undefined || enabled.length === 0) return featureEnabled;
+    return featureEnabled.filter((gateway) => enabled.includes(gateway.provider));
 }
 
 export default async function GatewaysPage() {

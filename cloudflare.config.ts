@@ -21,7 +21,8 @@ export default defineConfig({
     env: {
       ASSETS: bindings.assets(),
       ASTRO_API_URL: bindings.text("https://api.astroengine.com.br"),
-      GATEWAY_PROVIDERS_ENABLED: bindings.text("stripe,mercado_pago,abacate_pay,mock"),
+      GATEWAY_PROVIDERS_ENABLED: bindings.text("stripe,mercado_pago,mock"),
+      ABACATE_PAY_ENABLED: bindings.text("false"),
       NEXT_PUBLIC_CHECKOUT_URL: bindings.text("https://checkout.astroengine.com.br"),
       NEXT_PUBLIC_FILES_ENABLED: bindings.text("false"),
       NEXT_PUBLIC_LANDING_URL: bindings.text("https://astroengine.com.br"),
