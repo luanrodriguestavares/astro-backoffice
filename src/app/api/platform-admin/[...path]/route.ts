@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { clientProblem } from '@/lib/api/problem';
 import { apiFetch, AstroApiError } from '@/lib/api/server';
 
-const allowedRoots = new Set(['organizations', 'users', 'plans', 'prospecting']);
+const allowedRoots = new Set(['organizations', 'users', 'plans', 'prospecting', 'partners']);
 
 async function forward(request: Request, context: { params: Promise<{ path: string[] }> }) {
     try {

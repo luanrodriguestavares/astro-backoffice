@@ -2,6 +2,7 @@
 
 import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { motion, useReducedMotion } from 'motion/react';
 
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -19,6 +20,7 @@ export function Modal({
     labelledBy: string;
     maxWidth?: string;
 }) {
+    const reduceMotion = useReducedMotion();
     useEffect(() => {
         if (!open) return;
         const previousOverflow = document.body.style.overflow;
@@ -35,23 +37,31 @@ export function Modal({
 
     if (!open) return null;
     return createPortal(
-        <div
+        <motion.div
             className="fixed inset-0 z-[200] grid place-items-center overflow-y-auto bg-[#111111]/20 p-4 ui-overlay"
+            initial={reduceMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: reduceMotion ? 0 : 0.16 }}
             onMouseDown={(event) => {
                 if (event.target === event.currentTarget) onClose();
             }}
         >
-            <section
+            <motion.section
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby={labelledBy}
+                initial={reduceMotion ? false : { opacity: 0, y: 10, scale: 0.985 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={
+                    reduceMotion ? { duration: 0 } : { duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }
+                }
                 className={`theme-modal modal-surface glass-panel flex max-h-[calc(100dvh-2rem)] w-full flex-col overflow-hidden rounded-[24px] shadow-[0_32px_100px_rgba(37,31,76,.22)] ${maxWidth}`}
             >
                 <div className="flex min-h-0 flex-1 flex-col overflow-hidden [&>form]:flex [&>form]:min-h-0 [&>form]:flex-1 [&>form]:flex-col [&>form]:overflow-hidden">
                     {children}
                 </div>
-            </section>
-        </div>,
+            </motion.section>
+        </motion.div>,
         document.body,
     );
 }

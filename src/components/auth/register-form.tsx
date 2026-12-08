@@ -22,7 +22,21 @@ interface InvitationContext {
     role: string;
 }
 
-export function RegisterForm({ invitation }: { invitation?: InvitationContext }) {
+export interface ReferralContext {
+    code: string;
+    valid: boolean;
+    partnerName?: string | undefined;
+    discountBps?: number | undefined;
+    discountMonths?: number | undefined;
+}
+
+export function RegisterForm({
+    invitation,
+    referral,
+}: {
+    invitation?: InvitationContext;
+    referral?: ReferralContext;
+}) {
     const formRef = useRef<HTMLFormElement>(null);
     const passwordRef = useRef<HTMLInputElement>(null);
     const confirmationRef = useRef<HTMLInputElement>(null);
@@ -86,6 +100,21 @@ export function RegisterForm({ invitation }: { invitation?: InvitationContext })
             onSubmit={submit}
         >
             {invitation && <input type="hidden" name="invitationToken" value={invitation.token} />}
+            {invitation === undefined && referral?.valid && (
+                <div className="mt-4 flex items-center gap-3 rounded-2xl border border-[#c9f2dc] bg-[#effcf5] px-4 py-3">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#22c46c] text-white">
+                        <Icon name="gift" className="size-4" />
+                    </span>
+                    <span className="text-[12px] leading-[1.45] text-[#0f4d2c]">
+                        <strong className="font-semibold">
+                            Indicação de {referral.partnerName}
+                        </strong>
+                        <br />
+                        {((referral.discountBps ?? 0) / 100).toLocaleString('pt-BR')}% de desconto
+                        nos {referral.discountMonths} primeiros meses pagos do Astro.
+                    </span>
+                </div>
+            )}
             {invitation === undefined && (
                 <ol className="mt-5 grid grid-cols-3" aria-label="Etapas do cadastro">
                     {steps.map((item, index) => (
@@ -234,6 +263,25 @@ export function RegisterForm({ invitation }: { invitation?: InvitationContext })
                                     className={inputClass}
                                 />
                             </Field>
+                            <div className="sm:col-span-2">
+                                <Field
+                                    label="Código de indicação (opcional)"
+                                    hint={
+                                        referral && !referral.valid
+                                            ? 'Este código não está ativo. Confira com quem indicou ou deixe em branco.'
+                                            : 'Recebeu o Astro de um parceiro? Informe o código dele.'
+                                    }
+                                >
+                                    <input
+                                        name="referralCode"
+                                        defaultValue={referral?.code ?? ''}
+                                        maxLength={40}
+                                        autoComplete="off"
+                                        placeholder="CODIGO"
+                                        className={`${inputClass} font-mono uppercase`}
+                                    />
+                                </Field>
+                            </div>
                         </div>
                     </section>
                 )}

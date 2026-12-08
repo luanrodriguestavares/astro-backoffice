@@ -18,5 +18,10 @@ export default async function Home() {
         if (![403, 404].includes(error.problem.status)) throw error;
     }
 
+    // Conta sem empresa que não é admin: é do Astro Partners.
+    if (destination === '/dashboard') {
+        const organizations = await apiFetch<unknown[]>('/api/v1/organizations').catch(() => null);
+        if (organizations !== null && organizations.length === 0) destination = '/partners';
+    }
     redirect(destination);
 }

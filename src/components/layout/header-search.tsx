@@ -10,7 +10,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { isHiddenInV1 } from '@/lib/features/release';
 
-type SearchResult = {
+export type HeaderSearchDestination = {
     id?: string;
     label: string;
     group: string;
@@ -18,13 +18,14 @@ type SearchResult = {
     icon: IconName;
     description?: string;
     badge?: string;
-};
-
-const destinations: (SearchResult & {
     keywords?: string;
     permission?: string;
     feature?: string;
-})[] = [
+};
+
+type SearchResult = Omit<HeaderSearchDestination, 'keywords' | 'permission' | 'feature'>;
+
+const defaultDestinations: HeaderSearchDestination[] = [
     {
         label: 'Visão geral',
         group: 'Principal',
@@ -244,11 +245,17 @@ export function HeaderSearch({
     permissions = [],
     billingAccess,
     fullPermissionAccess = false,
+    destinations = defaultDestinations,
+    remoteSearch = true,
+    placeholder = 'Buscar páginas, clientes, pedidos...',
 }: {
     dark?: boolean;
     permissions?: string[];
     billingAccess: { active: boolean; features: string[] };
     fullPermissionAccess?: boolean;
+    destinations?: HeaderSearchDestination[];
+    remoteSearch?: boolean;
+    placeholder?: string;
 }) {
     const shortcutLabel = useSyncExternalStore(
         subscribeNothing,
@@ -291,7 +298,7 @@ export function HeaderSearch({
         return available.filter((item) =>
             normalize(`${item.label} ${item.group} ${item.keywords ?? ''}`).includes(normalized),
         );
-    }, [billingAccess, fullPermissionAccess, permissions, query]);
+    }, [billingAccess, destinations, fullPermissionAccess, permissions, query]);
 
     const results = useMemo(() => {
         if (!query.trim()) return navigationResults;
@@ -302,9 +309,12 @@ export function HeaderSearch({
         return [...unique.values()].slice(0, 21);
     }, [globalSearch, navigationResults, query]);
     const searching =
-        query.trim().length >= 2 && (globalSearch.query !== query.trim() || globalSearch.loading);
+        remoteSearch &&
+        query.trim().length >= 2 &&
+        (globalSearch.query !== query.trim() || globalSearch.loading);
 
     useEffect(() => {
+        if (!remoteSearch) return;
         const term = query.trim();
         if (term.length < 2) return;
 
@@ -329,7 +339,7 @@ export function HeaderSearch({
             window.clearTimeout(timeout);
             controller.abort();
         };
-    }, [query]);
+    }, [query, remoteSearch]);
 
     useEffect(() => {
         function handleShortcut(event: KeyboardEvent) {
@@ -454,7 +464,7 @@ export function HeaderSearch({
                                                 setActiveIndex(0);
                                             }}
                                             onKeyDown={handleKeyDown}
-                                            placeholder="Buscar páginas, clientes, pedidos..."
+                                            placeholder={placeholder}
                                             autoComplete="off"
                                             autoCorrect="off"
                                             autoCapitalize="none"

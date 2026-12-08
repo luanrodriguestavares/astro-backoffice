@@ -67,6 +67,12 @@ export async function POST(request: Request) {
                     email,
                     remember,
                 );
+            // Conta sem empresa e sem admin: é uma conta do Astro Partners.
+            return rememberLoginEmail(
+                authenticatedRedirect(request, session, '/partners', remember),
+                email,
+                remember,
+            );
         }
         return rememberLoginEmail(
             authenticatedRedirect(request, session, '/dashboard', remember),

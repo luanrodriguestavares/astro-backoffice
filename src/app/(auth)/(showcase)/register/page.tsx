@@ -5,16 +5,19 @@ import { redirect } from 'next/navigation';
 import { AuthToast } from '@/components/auth/auth-toast';
 import { GoogleLoginButton } from '@/components/auth/google-login-button';
 import { RegisterForm } from '@/components/auth/register-form';
+import { ReferralMemory } from '@/components/auth/referral-memory';
 import { getInvitationPreview } from '@/lib/auth/invitation';
+import { referralPreview } from '@/lib/partners/referral';
 
 export const metadata: Metadata = { title: 'Criar conta' };
 
 export default async function RegisterPage({
     searchParams,
 }: {
-    searchParams: Promise<{ error?: string; invite?: string }>;
+    searchParams: Promise<{ error?: string; invite?: string; ref?: string }>;
 }) {
-    const { error, invite } = await searchParams;
+    const { error, invite, ref } = await searchParams;
+    const referral = invite ? undefined : await referralPreview(ref);
     const invitation = invite ? await getInvitationPreview(invite) : undefined;
     if (invite && invitation === undefined)
         redirect(`/invitation?token=${encodeURIComponent(invite)}`);
@@ -35,13 +38,20 @@ export default async function RegisterPage({
                         : 'Três passos para preparar sua operação.'}
                 </p>
             </header>
-            <RegisterForm invitation={invitation ? { ...invitation, token: invite! } : undefined} />
+            {referral?.valid && <ReferralMemory code={referral.code} />}
+            <RegisterForm
+                invitation={invitation ? { ...invitation, token: invite! } : undefined}
+                referral={referral}
+            />
             <div className="my-5 flex items-center gap-3 text-[10px] font-semibold uppercase tracking-[.12em] text-[#9a9ea3]">
                 <span className="h-px flex-1 bg-[#e6e8eb]" />
                 ou continue com o Google
                 <span className="h-px flex-1 bg-[#e6e8eb]" />
             </div>
-            <GoogleLoginButton invitationToken={invite} />
+            <GoogleLoginButton
+                invitationToken={invite}
+                referralCode={referral?.valid ? referral.code : undefined}
+            />
             <p className="mx-auto mt-2 max-w-sm text-center text-[10.5px] leading-4 text-[#858a8f]">
                 Ao continuar, você concorda com os Termos de Uso e a Política de Privacidade.
             </p>

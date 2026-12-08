@@ -18,6 +18,7 @@ export async function POST(request: Request) {
         slug: normalizeSlug(field(form, 'slug')),
         acceptedTerms: form.get('terms') === 'on',
         invitationToken: field(form, 'invitationToken'),
+        referralCode: field(form, 'referralCode').slice(0, 40),
     };
     const validationError = validate(input);
     if (validationError !== undefined) return registerError(request, validationError);
@@ -35,6 +36,9 @@ export async function POST(request: Request) {
                 email: input.email,
                 password: input.password,
                 acceptedTermsVersion: TERMS_VERSION,
+                ...(input.referralCode && !input.invitationToken
+                    ? { referralCode: input.referralCode }
+                    : {}),
                 ...(input.invitationToken
                     ? { invitationToken: input.invitationToken }
                     : {
@@ -135,5 +139,7 @@ function registerError(request: Request, message: string) {
     url.searchParams.set('error', message);
     const invitation = new URL(request.url).searchParams.get('invite');
     if (invitation) url.searchParams.set('invite', invitation);
+    const ref = new URL(request.url).searchParams.get('ref');
+    if (ref) url.searchParams.set('ref', ref);
     return NextResponse.redirect(url, 303);
 }

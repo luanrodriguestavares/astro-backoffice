@@ -10,11 +10,16 @@ import {
 } from '@/lib/auth/google';
 import { applySessionCookies } from '@/lib/auth/session';
 import { TERMS_VERSION } from '@/lib/legal/terms';
+import { normalizeReferralCode, REFERRAL_COOKIE } from '@/lib/partners/format';
 
 interface GoogleFlowState {
     state: string;
     nonce: string;
     invite?: string;
+    /** Entrada pelo Astro Partners: conta nova nasce sem empresa. */
+    partner?: boolean;
+    /** Código de indicação guardado desde a landing (cookie astro_ref). */
+    ref?: string;
     /** Login iniciado pelo Astro Desktop: a sessão volta para o app pelo loopback local. */
     desktop?: { port: number; state: string };
 }
@@ -24,10 +29,17 @@ export function GET(request: Request) {
     const url = new URL(request.url);
     const invite = url.searchParams.get('invite')?.trim().slice(0, 512) || undefined;
     const desktop = desktopHandoff(url.searchParams);
+    const partner = url.searchParams.get('partner') === '1';
+    const ref = normalizeReferralCode(
+        url.searchParams.get('ref') ??
+            getCookie(request.headers.get('cookie') ?? '', REFERRAL_COOKIE),
+    );
     const flow: GoogleFlowState = {
         state: randomToken(),
         nonce: randomToken(),
         ...(invite ? { invite } : {}),
+        ...(partner ? { partner } : {}),
+        ...(ref && !partner ? { ref } : {}),
         ...(desktop ? { desktop } : {}),
     };
     const google = new URL('https://accounts.google.com/o/oauth2/v2/auth');
@@ -78,6 +90,8 @@ export async function POST(request: Request) {
                 credential,
                 acceptedTermsVersion: TERMS_VERSION,
                 ...(invitationToken ? { invitationToken } : {}),
+                ...(flow.partner ? { partnerSignup: true } : {}),
+                ...(flow.ref ? { referralCode: flow.ref } : {}),
             }),
             cache: 'no-store',
         });
@@ -95,11 +109,14 @@ export async function POST(request: Request) {
                 return googleError(request, 'Este convite não está mais disponível.');
             session = invitedSession;
         }
+        // Sem empresa: admin da plataforma ou conta do Astro Partners; a raiz decide.
         const destination =
-            response.status === 201 && !invitationToken
-                ? '/dashboard?onboarding=appearance'
-                : session.organization === undefined
-                  ? '/admin'
+            session.organization === undefined
+                ? flow.partner
+                    ? '/partners'
+                    : '/'
+                : response.status === 201 && !invitationToken
+                  ? '/dashboard?onboarding=appearance'
                   : '/dashboard';
         if (flow.desktop) return desktopHandoffPage(flow.desktop, destination, session);
         return sameSiteRedirect(destination, session);

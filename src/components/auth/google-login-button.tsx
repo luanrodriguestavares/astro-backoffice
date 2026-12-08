@@ -6,10 +6,24 @@ import { GOOGLE_CALLBACK_PATH } from '@/lib/auth/google';
  * e no Astro Desktop. O servidor cria state/nonce em GET /api/auth/google e o Google
  * devolve o id_token por POST no mesmo endereço.
  */
-export function GoogleLoginButton({ invitationToken }: { invitationToken?: string }) {
-    const href = invitationToken
-        ? `${GOOGLE_CALLBACK_PATH}?invite=${encodeURIComponent(invitationToken)}`
-        : GOOGLE_CALLBACK_PATH;
+export function GoogleLoginButton({
+    invitationToken,
+    referralCode,
+    partner = false,
+    label = 'Continuar com o Google',
+}: {
+    invitationToken?: string | undefined;
+    referralCode?: string | undefined;
+    /** Cadastro pelo Astro Partners: conta sem empresa. */
+    partner?: boolean;
+    label?: string;
+}) {
+    const params = new URLSearchParams();
+    if (invitationToken) params.set('invite', invitationToken);
+    if (referralCode) params.set('ref', referralCode);
+    if (partner) params.set('partner', '1');
+    const query = params.toString();
+    const href = query ? `${GOOGLE_CALLBACK_PATH}?${query}` : GOOGLE_CALLBACK_PATH;
     return (
         <a
             href={href}
@@ -33,7 +47,7 @@ export function GoogleLoginButton({ invitationToken }: { invitationToken?: strin
                     d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
                 />
             </svg>
-            Continuar com o Google
+            {label}
         </a>
     );
 }

@@ -52,6 +52,8 @@ function protectBffRequest(request: NextRequest) {
     // O retorno do Google (form_post) é um POST cross-site legítimo; a rota
     // /api/auth/google confere o state e o nonce gerados no início do fluxo.
     if (request.nextUrl.pathname === '/api/auth/google') return NextResponse.next();
+    // Beacon da landing (outro subdomínio): só incrementa a contagem de visitas de um código.
+    if (request.nextUrl.pathname === '/api/public/partner-visit') return NextResponse.next();
     if (request.headers.get('sec-fetch-site') === 'cross-site')
         return NextResponse.json({ detail: 'Cross-site request rejected.' }, { status: 403 });
     const origin = request.headers.get('origin');
@@ -101,5 +103,6 @@ export const config = {
         '/webhooks/:path*',
         '/pixels/:path*',
         '/admin/:path*',
+        '/partners/:path*',
     ],
 };
