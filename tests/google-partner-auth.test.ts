@@ -184,7 +184,9 @@ describe('Partner Google OAuth flow', () => {
 
         try {
             const startResponse = GET(
-                new Request('https://app.astroengine.com.br/api/auth/google'),
+                new Request('https://app.astroengine.com.br/api/auth/google', {
+                    headers: { cookie: 'astro_ref=CODIGO-ANTIGO' },
+                }),
             );
             const googleLocation = new URL(startResponse.headers.get('location') ?? '');
             const state = googleLocation.searchParams.get('state') ?? '';
@@ -205,8 +207,30 @@ describe('Partner Google OAuth flow', () => {
 
             assert.equal(callbackResponse.status, 200);
             assert.equal(apiBody?.partnerSignup, undefined);
+            assert.equal(apiBody?.referralCode, undefined);
             const html = await callbackResponse.text();
             assert.match(html, /url=\/dashboard\?onboarding=appearance"/);
+
+            const referredStart = GET(
+                new Request('https://app.astroengine.com.br/api/auth/google?ref=PARCEIRO-10'),
+            );
+            const referredLocation = new URL(referredStart.headers.get('location') ?? '');
+            const referredForm = new FormData();
+            referredForm.set('state', referredLocation.searchParams.get('state') ?? '');
+            referredForm.set(
+                'id_token',
+                makeCredential(referredLocation.searchParams.get('nonce') ?? ''),
+            );
+            await POST(
+                new Request('https://app.astroengine.com.br/api/auth/google', {
+                    method: 'POST',
+                    headers: {
+                        cookie: `${GOOGLE_STATE_COOKIE}=${extractStateCookie(referredStart)}`,
+                    },
+                    body: referredForm,
+                }),
+            );
+            assert.equal(apiBody?.referralCode, 'PARCEIRO-10');
         } finally {
             globalThis.fetch = originalFetch;
             if (originalApiUrl === undefined) delete process.env.ASTRO_API_URL;

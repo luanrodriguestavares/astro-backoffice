@@ -1,16 +1,14 @@
-import { cookies } from 'next/headers';
-
 import type { ReferralContext } from '@/components/auth/register-form';
 import { apiFetch } from '@/lib/api/server';
 
-import { normalizeReferralCode, REFERRAL_COOKIE } from './format';
+import { normalizeReferralCode } from './format';
 import type { ReferralPreview } from './types';
 
-/** Código vindo da URL ou guardado desde a landing, validado na API. */
+/** Código presente na URL, validado na API. Não recupera atribuição persistida. */
 export async function referralPreview(
     raw: string | undefined,
 ): Promise<ReferralContext | undefined> {
-    const code = normalizeReferralCode(raw ?? (await cookies()).get(REFERRAL_COOKIE)?.value);
+    const code = normalizeReferralCode(raw);
     if (code === undefined) return undefined;
     try {
         const preview = await apiFetch<ReferralPreview>(

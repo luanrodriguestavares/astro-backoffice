@@ -12,7 +12,7 @@ import {
 } from '@/lib/auth/google';
 import { applySessionCookies } from '@/lib/auth/session';
 import { TERMS_VERSION } from '@/lib/legal/terms';
-import { normalizeReferralCode, REFERRAL_COOKIE } from '@/lib/partners/format';
+import { normalizeReferralCode } from '@/lib/partners/format';
 
 interface GoogleFlowState {
     state: string;
@@ -22,7 +22,7 @@ interface GoogleFlowState {
     partner?: boolean;
     /** Destino interno após autenticação (ex.: /partners). */
     next?: string;
-    /** Código de indicação guardado desde a landing (cookie astro_ref). */
+    /** Código de indicação informado explicitamente no início do fluxo. */
     ref?: string;
     /** Login iniciado pelo Astro Desktop: a sessão volta para o app pelo loopback local. */
     desktop?: { port: number; state: string };
@@ -35,10 +35,7 @@ export function GET(request: Request) {
     const desktop = desktopHandoff(url.searchParams);
     const next = safeNextPath(url.searchParams.get('next'));
     const partner = url.searchParams.get('partner') === '1' || isPartnersPath(next);
-    const ref = normalizeReferralCode(
-        url.searchParams.get('ref') ??
-            getCookie(request.headers.get('cookie') ?? '', REFERRAL_COOKIE),
-    );
+    const ref = normalizeReferralCode(url.searchParams.get('ref'));
     const flow: GoogleFlowState = {
         state: randomToken(),
         nonce: randomToken(),

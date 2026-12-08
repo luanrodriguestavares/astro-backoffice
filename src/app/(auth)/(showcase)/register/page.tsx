@@ -5,7 +5,6 @@ import { redirect } from 'next/navigation';
 import { AuthToast } from '@/components/auth/auth-toast';
 import { GoogleLoginButton } from '@/components/auth/google-login-button';
 import { RegisterForm } from '@/components/auth/register-form';
-import { ReferralMemory } from '@/components/auth/referral-memory';
 import { getInvitationPreview } from '@/lib/auth/invitation';
 import { referralPreview } from '@/lib/partners/referral';
 
@@ -21,7 +20,9 @@ export default async function RegisterPage({
     const invitation = invite ? await getInvitationPreview(invite) : undefined;
     if (invite && invitation === undefined)
         redirect(`/invitation?token=${encodeURIComponent(invite)}`);
-    const inviteQuery = invite ? `?invite=${encodeURIComponent(invite)}` : '';
+    const loginQuery = new URLSearchParams();
+    if (invite) loginQuery.set('invite', invite);
+    if (!invite && ref) loginQuery.set('ref', ref);
     return (
         <>
             <AuthToast message={error} />
@@ -38,7 +39,6 @@ export default async function RegisterPage({
                         : 'Três passos para preparar sua operação.'}
                 </p>
             </header>
-            {referral?.valid && <ReferralMemory code={referral.code} />}
             <RegisterForm
                 invitation={invitation ? { ...invitation, token: invite! } : undefined}
                 referral={referral}
@@ -51,6 +51,7 @@ export default async function RegisterPage({
             <GoogleLoginButton
                 invitationToken={invite}
                 referralCode={referral?.valid ? referral.code : undefined}
+                referralInputId={invite ? undefined : 'referral-code'}
             />
             <p className="mx-auto mt-2 max-w-sm text-center text-[10.5px] leading-4 text-[#858a8f]">
                 Ao continuar, você concorda com os Termos de Uso e a Política de Privacidade.
@@ -60,7 +61,10 @@ export default async function RegisterPage({
                 className="auth-swap mt-5 text-center text-[13px] text-[#6a6e73]"
             >
                 Já tem uma conta?{' '}
-                <Link href={`/login${inviteQuery}`} className="auth-link">
+                <Link
+                    href={`/login${loginQuery.size > 0 ? `?${loginQuery.toString()}` : ''}`}
+                    className="auth-link"
+                >
                     Entrar
                 </Link>
             </p>

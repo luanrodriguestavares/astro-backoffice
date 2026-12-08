@@ -21,13 +21,17 @@ export default async function LoginPage({
         message?: string;
         invite?: string;
         next?: string;
+        ref?: string;
     }>;
 }) {
-    const { error, expired, message, invite, next } = await searchParams;
+    const { error, expired, message, invite, next, ref } = await searchParams;
     const safeNext = safeNextPath(next);
     const partnerContext = !invite && isPartnersPath(safeNext);
     const rememberedEmail = (await cookies()).get(LOGIN_EMAIL_COOKIE)?.value;
     const inviteQuery = invite ? `?invite=${encodeURIComponent(invite)}` : '';
+    const registerQuery = new URLSearchParams();
+    if (invite) registerQuery.set('invite', invite);
+    if (!invite && ref) registerQuery.set('ref', ref);
     const feedback =
         error ??
         message ??
@@ -96,7 +100,11 @@ export default async function LoginPage({
             >
                 Ainda não usa o Astro?{' '}
                 <Link
-                    href={partnerContext ? '/register/partner' : `/register${inviteQuery}`}
+                    href={
+                        partnerContext
+                            ? '/register/partner'
+                            : `/register${registerQuery.size > 0 ? `?${registerQuery.toString()}` : ''}`
+                    }
                     className="auth-link"
                 >
                     Criar uma conta

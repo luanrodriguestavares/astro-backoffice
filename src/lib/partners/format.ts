@@ -1,7 +1,5 @@
 import type { BadgeRarity, PartnerStatus } from './types';
 
-export const REFERRAL_COOKIE = 'astro_ref';
-
 export function money(minor: number) {
     return (minor / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
@@ -62,7 +60,7 @@ export const commissionKindLabel: Record<string, string> = {
     adjustment: 'Ajuste',
 };
 
-/** Link de indicação: começa na landing, que guarda o código até o cadastro. */
+/** Link de indicação: a landing mantém o código na URL até o cadastro. */
 export function referralLink(landingUrl: string, code: string) {
     return `${landingUrl.replace(/\/$/, '')}/?ref=${encodeURIComponent(code)}`;
 }

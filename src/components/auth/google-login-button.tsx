@@ -1,3 +1,5 @@
+'use client';
+
 import { GOOGLE_CALLBACK_PATH } from '@/lib/auth/google';
 
 /**
@@ -9,12 +11,14 @@ import { GOOGLE_CALLBACK_PATH } from '@/lib/auth/google';
 export function GoogleLoginButton({
     invitationToken,
     referralCode,
+    referralInputId,
     nextPath,
     partner = false,
     label = 'Continuar com o Google',
 }: {
     invitationToken?: string | undefined;
     referralCode?: string | undefined;
+    referralInputId?: string | undefined;
     nextPath?: string | undefined;
     /** Cadastro pelo Astro Partners: conta sem empresa. */
     partner?: boolean;
@@ -30,6 +34,16 @@ export function GoogleLoginButton({
     return (
         <a
             href={href}
+            onClick={(event) => {
+                if (!referralInputId) return;
+                const input = document.getElementById(referralInputId) as HTMLInputElement | null;
+                const manualCode = input?.value.trim();
+                if (!manualCode) return;
+                event.preventDefault();
+                const destination = new URL(href, window.location.origin);
+                destination.searchParams.set('ref', manualCode);
+                window.location.assign(destination.toString());
+            }}
             className="flex h-11 w-full items-center justify-center gap-3 rounded-full border border-[#dadce0] bg-white text-[14px] font-medium text-[#3c4043] transition duration-200 hover:border-[#c6cacf] hover:bg-[#f8faff] focus-visible:outline-none focus-visible:shadow-[0_0_0_4px_rgb(46_227_127_/_14%)]"
         >
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 48">

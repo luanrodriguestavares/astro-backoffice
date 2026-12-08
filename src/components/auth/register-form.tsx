@@ -217,6 +217,28 @@ export function RegisterForm({
                                 onChange={(event) => event.currentTarget.setCustomValidity('')}
                             />
                         </Field>
+                        {invitation === undefined && (
+                            <div className="sm:col-span-2">
+                                <Field
+                                    label="Código de indicação"
+                                    hint={
+                                        referral && !referral.valid
+                                            ? 'Este código não está ativo. Confira com quem indicou ou deixe em branco.'
+                                            : 'Se um parceiro indicou o Astro para você, informe o código dele. Ele também será usado no cadastro com Google.'
+                                    }
+                                >
+                                    <input
+                                        id="referral-code"
+                                        name="referralCode"
+                                        defaultValue={referral?.code ?? ''}
+                                        maxLength={40}
+                                        autoComplete="off"
+                                        placeholder="CODIGO"
+                                        className={`${inputClass} font-mono uppercase`}
+                                    />
+                                </Field>
+                            </div>
+                        )}
                     </div>
                     {invitation && (
                         <>
@@ -263,25 +285,6 @@ export function RegisterForm({
                                     className={inputClass}
                                 />
                             </Field>
-                            <div className="sm:col-span-2">
-                                <Field
-                                    label="Código de indicação (opcional)"
-                                    hint={
-                                        referral && !referral.valid
-                                            ? 'Este código não está ativo. Confira com quem indicou ou deixe em branco.'
-                                            : 'Recebeu o Astro de um parceiro? Informe o código dele.'
-                                    }
-                                >
-                                    <input
-                                        name="referralCode"
-                                        defaultValue={referral?.code ?? ''}
-                                        maxLength={40}
-                                        autoComplete="off"
-                                        placeholder="CODIGO"
-                                        className={`${inputClass} font-mono uppercase`}
-                                    />
-                                </Field>
-                            </div>
                         </div>
                     </section>
                 )}
