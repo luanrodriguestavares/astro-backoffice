@@ -39,7 +39,7 @@ const gateways: GatewayDefinition[] = [
     {
         provider: 'asaas',
         name: 'Asaas',
-        description: 'Pix e boleto transparentes, cartão na fatura do Asaas e assinaturas.',
+        description: 'Pix, boleto e cartão no próprio checkout, com assinaturas.',
         initials: 'AS',
         color: 'bg-[#0030b9]',
         logo: '/gateways/asaas.png',

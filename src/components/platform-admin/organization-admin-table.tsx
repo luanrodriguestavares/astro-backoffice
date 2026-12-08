@@ -127,6 +127,11 @@ export function OrganizationAdminTable({
                                     </td>
                                     <td className="px-5 py-4 font-medium">
                                         {formatPlanName(organization.planCode)}
+                                        {organization.billingExempt === true && (
+                                            <span className="ml-2 rounded-full bg-surface-muted px-1.5 py-0.5 text-[9px] font-semibold uppercase text-muted">
+                                                Isenta
+                                            </span>
+                                        )}
                                     </td>
                                     <td className="px-5 py-4">
                                         <div>
@@ -302,6 +307,23 @@ function OrganizationDialog({
                                 />
                                 Cancelar ao fim do período já pago
                             </label>
+                            <label className="flex items-start gap-3 rounded-xl border border-border bg-surface-muted/35 p-3.5 text-[11px]">
+                                <input
+                                    type="checkbox"
+                                    name="billingExempt"
+                                    defaultChecked={dialog.organization.billingExempt === true}
+                                    className="mt-0.5 size-4 accent-[var(--brand)]"
+                                />
+                                <span>
+                                    <span className="block font-semibold">
+                                        Isenta de cobrança do Astro
+                                    </span>
+                                    <span className="mt-0.5 block text-muted">
+                                        Não paga plano nem vê cobrança. A assinatura fica ativa sem
+                                        vencer o teste.
+                                    </span>
+                                </span>
+                            </label>
                         </>
                     )}
                     <Field label="Motivo da alteração">
@@ -350,6 +372,7 @@ function subscriptionInput(form: FormData, reason: string) {
         status: String(form.get('subscriptionStatus') ?? 'active'),
         ...(extendTrialDays ? { extendTrialDays: Number(extendTrialDays) } : {}),
         cancelAtPeriodEnd: form.get('cancelAtPeriodEnd') === 'on',
+        billingExempt: form.get('billingExempt') === 'on',
     };
 }
 

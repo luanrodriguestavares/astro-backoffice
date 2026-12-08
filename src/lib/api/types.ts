@@ -48,6 +48,7 @@ export interface PlatformAdminOrganization {
     planCode: string | null;
     subscriptionStatus: string | null;
     periodEndsAt: string | null;
+    billingExempt?: boolean;
 }
 
 export interface PlatformAdminUser {
@@ -127,6 +128,7 @@ export interface PlatformBillingSummary {
         paymentMethod: string | null;
         billingProvider: string | null;
         providerSubscriptionId: string | null;
+        billingExempt?: boolean;
         cancelAtPeriodEnd: boolean;
     };
     plans: Array<{

@@ -44,6 +44,7 @@ export function PlatformBillingManager({
     // Pelo próprio Astro, o pagamento acontece no checkout do Astro (cartão ou Pix) e o
     // assinante gerencia tudo no portal; a Stripe (legado) usa o formulário embutido.
     const astroBilling = summary.billingProvider === 'astro';
+    const exempt = subscription.billingExempt === true;
     const providerManaged =
         subscription.billingProvider === (astroBilling ? 'astro' : 'stripe') &&
         subscription.providerSubscriptionId !== null;
@@ -193,23 +194,30 @@ export function PlatformBillingManager({
 
     return (
         <div className="space-y-5" data-tour="platform-billing">
-            <section className="flex items-start gap-3 rounded-[22px] border border-success/25 bg-success/10 p-4">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-success/12 text-success">
-                    <Icon name="gift" className="size-4" />
-                </span>
-                <div>
-                    <p className="text-[13px] font-semibold">O Astro está em período gratuito</p>
-                    <p className="mt-1 text-[12px] leading-5 text-muted">
-                        Por enquanto não cobramos nada: use todos os recursos sem custo. Avisaremos
-                        com antecedência antes de qualquer cobrança.
-                    </p>
-                </div>
-            </section>
+            {(exempt || subscription.status === 'trialing') && (
+                <section className="flex items-start gap-3 rounded-[22px] border border-success/25 bg-success/10 p-4">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-success/12 text-success">
+                        <Icon name="gift" className="size-4" />
+                    </span>
+                    <div>
+                        <p className="text-[13px] font-semibold">
+                            {exempt
+                                ? 'Sua organização é isenta de cobrança do Astro'
+                                : 'Você está no teste gratuito de 7 dias'}
+                        </p>
+                        <p className="mt-1 text-[12px] leading-5 text-muted">
+                            {exempt
+                                ? 'Use todos os recursos do seu plano sem pagar nada.'
+                                : `Use tudo sem custo até ${new Date(subscription.currentPeriodEndsAt).toLocaleDateString('pt-BR')}. Para continuar depois, escolha um plano e pague com cartão ou Pix.`}
+                        </p>
+                    </div>
+                </section>
+            )}
 
             <BillingHero
                 summary={summary}
                 hasContractedPlan={hasContractedPlan}
-                canSubscribe={canManage && summary.billingConfigured}
+                canSubscribe={canManage && summary.billingConfigured && !exempt}
                 selectedPlan={selectedPlan}
                 onChoosePlan={(plan) => void choosePlan(plan)}
                 footer={
@@ -337,6 +345,7 @@ export function PlatformBillingManager({
                                                 disabled={
                                                     !canManage ||
                                                     !summary.billingConfigured ||
+                                                    exempt ||
                                                     alreadySubscribed ||
                                                     loading ||
                                                     plan.pricingType === 'custom'
