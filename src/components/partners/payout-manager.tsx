@@ -74,7 +74,7 @@ export function PayoutManager({ initial }: { initial: PartnerPayouts }) {
                             ganhos.
                         </p>
                     )}
-                    <dl className="mt-5 grid grid-cols-2 gap-3 border-t border-white/10 pt-4 text-[11px]">
+                    <dl className="mt-5 grid grid-cols-2 gap-3 text-[11px]">
                         <div>
                             <dt className="partner-muted">Em liberação</dt>
                             <dd className="mt-1 text-[14px] font-semibold">

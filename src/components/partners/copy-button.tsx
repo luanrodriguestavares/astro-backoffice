@@ -30,7 +30,7 @@ export function CopyButton({
                     ? 'aurora-cta shrink-0'
                     : `ui-button inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-[12px] font-semibold transition ${
                           primary
-                              ? 'bg-brand text-brand-contrast hover:-translate-y-px'
+                              ? 'bg-brand text-brand-contrast hover:bg-brand/90'
                               : 'border border-border bg-[var(--control-bg)] text-muted hover:text-foreground'
                       }`
             }

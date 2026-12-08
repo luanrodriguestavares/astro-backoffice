@@ -206,7 +206,7 @@ export default async function PublicPartnerPage({
                 )}
 
                 <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(280px,.65fr)]">
-                    <section className="partner-public-card partner-panel glass-panel rounded-[28px] p-6 sm:p-8">
+                    <section className="partner-public-card glass-panel rounded-[28px] p-6 sm:p-8">
                         <p className="text-[10px] font-semibold uppercase tracking-[.14em] text-[#187b46]">
                             Sobre {firstName}
                         </p>
@@ -217,7 +217,7 @@ export default async function PublicPartnerPage({
                                 `${partner.displayName} é parceiro oficial do Astro e ajuda operações digitais a vender com uma estrutura de pagamentos própria, com vários gateways e checkout no seu domínio.`}
                         </p>
                         {socials.length > 0 && (
-                            <div className="mt-7 border-t border-[#e6e9e7] pt-5">
+                            <div className="mt-7">
                                 <p className="text-[10px] font-semibold uppercase tracking-[.14em] text-[#5d6166]">
                                     Onde encontrar
                                 </p>
@@ -228,7 +228,7 @@ export default async function PublicPartnerPage({
                                             href={socialHref(key, value)}
                                             target="_blank"
                                             rel="noopener noreferrer nofollow"
-                                            className="ui-button inline-flex items-center gap-2 rounded-full bg-[#eef3f0] px-3.5 py-2 text-[12px] font-semibold text-[#2b2e31] transition hover:-translate-y-px hover:bg-[#e0f5e8]"
+                                            className="ui-button inline-flex items-center gap-2 rounded-full bg-[#eef3f0] px-3.5 py-2 text-[12px] font-semibold text-[#2b2e31] transition-colors hover:bg-[#e0f5e8]"
                                         >
                                             {socialLabels[key] ?? key}
                                             <Icon name="arrow-up" className="size-3 rotate-45" />
@@ -238,7 +238,7 @@ export default async function PublicPartnerPage({
                             </div>
                         )}
                     </section>
-                    <aside className="partner-public-card partner-panel glass-panel flex flex-col rounded-[28px] p-6 sm:p-7">
+                    <aside className="partner-public-card glass-panel flex flex-col rounded-[28px] p-6 sm:p-7">
                         <div className="flex items-center gap-3">
                             <span className="grid size-10 place-items-center rounded-2xl bg-[#e6f9ee] text-[#187b46]">
                                 <Icon name="shield" className="size-4" />

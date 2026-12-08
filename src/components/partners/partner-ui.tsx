@@ -123,9 +123,7 @@ export function Panel({
     className?: string;
 }) {
     return (
-        <section
-            className={`partner-panel glass-panel overflow-hidden rounded-[26px] ${className}`}
-        >
+        <section className={`glass-panel overflow-hidden rounded-[26px] ${className}`}>
             {(title ?? actions) && (
                 <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-6">
                     <div>
