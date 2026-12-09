@@ -17,9 +17,9 @@
     "smoke:production": "node scripts/smoke-production.mjs",
     "docker:build": "docker build -t astro-backoffice .",
     "dev:vinext": "vite dev --port 3001",
-    "build:vinext": "ASTRO_API_URL=https://api.astroengine.com.br NEXT_PUBLIC_ASTRO_API_URL=https://api.astroengine.com.br NEXT_PUBLIC_CHECKOUT_URL=https://checkout.astroengine.com.br NEXT_PUBLIC_LANDING_URL=https://astroengine.com.br VINEXT_CLOUDFLARE=1 vite build",
+    "build:vinext": "NEXT_PUBLIC_FILES_ENABLED=true ASTRO_API_URL=https://api.astroengine.com.br NEXT_PUBLIC_ASTRO_API_URL=https://api.astroengine.com.br NEXT_PUBLIC_CHECKOUT_URL=https://checkout.astroengine.com.br NEXT_PUBLIC_LANDING_URL=https://astroengine.com.br VINEXT_CLOUDFLARE=1 vite build",
     "start:vinext": "vite preview",
-    "deploy:vinext": "ASTRO_API_URL=https://api.astroengine.com.br NEXT_PUBLIC_ASTRO_API_URL=https://api.astroengine.com.br NEXT_PUBLIC_CHECKOUT_URL=https://checkout.astroengine.com.br NEXT_PUBLIC_LANDING_URL=https://astroengine.com.br VINEXT_CLOUDFLARE=1 vinext-cloudflare deploy"
+    "deploy:vinext": "NEXT_PUBLIC_FILES_ENABLED=true ASTRO_API_URL=https://api.astroengine.com.br NEXT_PUBLIC_ASTRO_API_URL=https://api.astroengine.com.br NEXT_PUBLIC_CHECKOUT_URL=https://checkout.astroengine.com.br NEXT_PUBLIC_LANDING_URL=https://astroengine.com.br VINEXT_CLOUDFLARE=1 vinext-cloudflare deploy"
   },
   "dependencies": {
     "@astro/checkout-renderer": "file:../checkout-renderer",
