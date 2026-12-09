@@ -4,7 +4,7 @@ import { pricesByProduct } from '@/lib/api/batched';
 import { apiFetch } from '@/lib/api/server';
 import { currentPermissions } from '@/lib/auth/permissions';
 import type { MediaFile, Product } from '@/lib/api/types';
-import { mediaLibraryEnabled } from '@/lib/features/release';
+import { filesEnabledForOrganization } from '@/lib/features/files';
 
 export default async function ProductsPage({
     searchParams,
@@ -14,13 +14,15 @@ export default async function ProductsPage({
     const { q = '', focus } = await searchParams;
     // Tudo numa leva só: permissões, produtos, preços (uma chamada) e arquivos.
     const productsRequest = apiFetch<Product[]>('/api/v1/products?limit=100');
-    const [permissions, productList, prices, files] = await Promise.all([
+    const filesRequest = filesEnabledForOrganization();
+    const [permissions, productList, prices, filesEnabled, files] = await Promise.all([
         currentPermissions(),
         productsRequest,
         pricesByProduct(productsRequest),
-        mediaLibraryEnabled
-            ? apiFetch<MediaFile[]>('/api/v1/files')
-            : Promise.resolve([] as MediaFile[]),
+        filesRequest,
+        filesRequest.then((enabled) =>
+            enabled ? apiFetch<MediaFile[]>('/api/v1/files') : ([] as MediaFile[]),
+        ),
     ]);
     const products = productList.toSorted(
         (left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt),
@@ -37,6 +39,7 @@ export default async function ProductsPage({
                 products={products}
                 prices={Object.fromEntries(prices)}
                 files={files}
+                filesEnabled={filesEnabled}
                 canWrite={permissions.has('products.write')}
                 initialQuery={q}
                 focusId={focus}

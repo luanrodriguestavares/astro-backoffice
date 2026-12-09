@@ -17,7 +17,6 @@ import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 
 import { MediaPicker } from '@/components/files/media-picker';
-import { mediaLibraryEnabled } from '@/lib/features/release';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { CustomSelect, type SelectOption } from '@/components/ui/custom-select';
 import { showToast } from '@/components/ui/toast';
@@ -43,6 +42,7 @@ export function ProductManager({
     products,
     prices,
     files,
+    filesEnabled,
     canWrite,
     initialQuery = '',
     focusId,
@@ -50,6 +50,8 @@ export function ProductManager({
     products: Product[];
     prices: Record<string, Price[]>;
     files: MediaFile[];
+    /** Conta com upload de arquivos liberado (imagem do produto e PDF entregue após a venda). */
+    filesEnabled: boolean;
     canWrite: boolean;
     initialQuery?: string;
     focusId?: string;
@@ -68,6 +70,9 @@ export function ProductManager({
     const [statusChanging, setStatusChanging] = useState<string>();
     const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
     const [selectedImageFileId, setSelectedImageFileId] = useState<string | null>();
+    /** PDF entregue ao comprador depois do pagamento aprovado (produto digital). */
+    const [deliverableFileId, setDeliverableFileId] = useState<string | null>(null);
+    const [pendingDeliverableName, setPendingDeliverableName] = useState<string>();
     const [productColor, setProductColor] = useState(defaultProductColor);
     const [plansLoading, setPlansLoading] = useState(false);
     /** A API ainda não tem planos: o formulário edita só os preços, como antes. */
@@ -102,6 +107,8 @@ export function ProductManager({
         ? visibleProducts.findIndex((product) => product.id === focusId)
         : -1;
     const selectedImageFile = files.find((file) => file.id === selectedImageFileId);
+    const pdfFiles = files.filter((file) => file.contentType === 'application/pdf');
+    const selectedDeliverable = pdfFiles.find((file) => file.id === deliverableFileId);
 
     useEffect(() => {
         if (!focusId || focusedIndex < 0) return;
@@ -132,6 +139,24 @@ export function ProductManager({
             }
             imageFileId = upload.id;
         }
+        let deliverable = form.get('type') === 'digital' ? deliverableFileId : null;
+        const deliverableUpload = form.get('deliverable');
+        if (
+            form.get('type') === 'digital' &&
+            deliverableUpload instanceof File &&
+            deliverableUpload.size > 0
+        ) {
+            const upload = await uploadDeliverable(deliverableUpload);
+            if (!upload.id) {
+                setLoading(false);
+                showToast({
+                    tone: 'error',
+                    description: upload.detail ?? 'Não foi possível enviar o PDF.',
+                });
+                return;
+            }
+            deliverable = upload.id;
+        }
         const productPayload = {
             type: form.get('type'),
             name,
@@ -145,6 +170,13 @@ export function ProductManager({
                 : imageFileId
                   ? { imageFileId }
                   : {}),
+            ...(!filesEnabled
+                ? {}
+                : editing
+                  ? { deliverableFileId: deliverable ?? null }
+                  : deliverable
+                    ? { deliverableFileId: deliverable }
+                    : {}),
         };
 
         const checked = validatePlans(plans);
@@ -298,6 +330,8 @@ export function ProductManager({
         setProductType('digital');
         setPlans([newPlan('digital')]);
         setSelectedImageFileId(null);
+        setDeliverableFileId(null);
+        setPendingDeliverableName(undefined);
         setProductColor(defaultProductColor);
         setPlansUnavailable(false);
         setPlansLoading(false);
@@ -308,6 +342,8 @@ export function ProductManager({
         setEditing(product);
         setProductType(product.type);
         setSelectedImageFileId(product.imageFileId);
+        setDeliverableFileId(product.deliverableFileId ?? null);
+        setPendingDeliverableName(undefined);
         setProductColor(product.color ?? defaultProductColor);
         setPlans([]);
         setPlansLoading(true);
@@ -616,8 +652,8 @@ export function ProductManager({
                                         icon={productIcon(productType)}
                                         onChange={setProductColor}
                                     />
-                                    {/* Upload depende da biblioteca de mídia, desligada na V1. */}
-                                    {mediaLibraryEnabled && (
+                                    {/* Upload só nas contas com arquivos liberados. */}
+                                    {filesEnabled && (
                                         <div className="text-[13px] font-semibold">
                                             Imagem do produto
                                             <div className="product-image-field mt-2 flex items-center gap-3 rounded-2xl border border-dashed border-border bg-[var(--control-bg)] p-3 transition focus-within:border-brand/70">
@@ -670,6 +706,67 @@ export function ProductManager({
                                                         <Icon name="close" className="size-3.5" />
                                                     </Button>
                                                 )}
+                                            </div>
+                                        </div>
+                                    )}
+                                    {filesEnabled && productType === 'digital' && (
+                                        <div className="text-[13px] font-semibold">
+                                            Arquivo entregue após a compra
+                                            <div className="mt-2 flex items-center gap-3 rounded-2xl border border-dashed border-border bg-[var(--control-bg)] p-3 transition focus-within:border-brand/70">
+                                                <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand">
+                                                    <Icon name="download" className="size-4" />
+                                                </span>
+                                                <span className="min-w-0 flex-1">
+                                                    {pendingDeliverableName ? (
+                                                        <span className="block truncate text-[13px] font-semibold">
+                                                            {pendingDeliverableName}
+                                                        </span>
+                                                    ) : pdfFiles.length > 0 ? (
+                                                        <select
+                                                            aria-label="PDF entregue ao comprador"
+                                                            value={deliverableFileId ?? ''}
+                                                            onChange={(event) =>
+                                                                setDeliverableFileId(
+                                                                    event.target.value || null,
+                                                                )
+                                                            }
+                                                            className="block w-full truncate bg-transparent text-[13px] font-semibold outline-none"
+                                                        >
+                                                            <option value="">Nenhum arquivo</option>
+                                                            {pdfFiles.map((file) => (
+                                                                <option
+                                                                    key={file.id}
+                                                                    value={file.id}
+                                                                >
+                                                                    {file.originalName}
+                                                                </option>
+                                                            ))}
+                                                        </select>
+                                                    ) : (
+                                                        <span className="block truncate text-[13px] font-semibold">
+                                                            {selectedDeliverable?.originalName ??
+                                                                'Nenhum arquivo'}
+                                                        </span>
+                                                    )}
+                                                    <span className="mt-0.5 block text-[11px] font-normal text-muted">
+                                                        PDF de até 25 MB. O comprador recebe o link
+                                                        no e-mail e no comprovante.
+                                                    </span>
+                                                </span>
+                                                <label className="ui-button inline-flex h-9 cursor-pointer items-center rounded-xl border border-border bg-[var(--control-bg)] px-3 text-[12px] font-semibold text-muted hover:bg-surface-muted hover:text-foreground">
+                                                    Enviar
+                                                    <input
+                                                        name="deliverable"
+                                                        type="file"
+                                                        accept="application/pdf"
+                                                        className="sr-only"
+                                                        onChange={(event) =>
+                                                            setPendingDeliverableName(
+                                                                event.target.files?.[0]?.name,
+                                                            )
+                                                        }
+                                                    />
+                                                </label>
                                             </div>
                                         </div>
                                     )}
@@ -1236,6 +1333,19 @@ function SelectField({
 
 async function uploadProductImage(file: File): Promise<{ id?: string; detail?: string }> {
     if (file.size > 5_000_000) return { detail: 'A imagem deve ter no máximo 5 MB.' };
+    const contentBase64 = await fileToBase64(file);
+    const response = await fetch('/api/files', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ originalName: file.name, contentType: file.type, contentBase64 }),
+    });
+    const body = (await response.json()) as { data?: { id: string }; detail?: string };
+    return response.ok && body.data ? { id: body.data.id } : { detail: body.detail };
+}
+
+async function uploadDeliverable(file: File): Promise<{ id?: string; detail?: string }> {
+    if (file.type !== 'application/pdf') return { detail: 'Envie um arquivo PDF.' };
+    if (file.size > 25_000_000) return { detail: 'O PDF deve ter no máximo 25 MB.' };
     const contentBase64 = await fileToBase64(file);
     const response = await fetch('/api/files', {
         method: 'POST',

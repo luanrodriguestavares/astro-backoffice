@@ -134,6 +134,11 @@ export function OrganizationAdminTable({
                                                 Isenta
                                             </span>
                                         )}
+                                        {(organization.mediaStorageBytes ?? 0) > 0 && (
+                                            <span className="ml-2 rounded-full bg-surface-muted px-1.5 py-0.5 text-[9px] font-semibold uppercase text-muted">
+                                                Arquivos
+                                            </span>
+                                        )}
                                     </td>
                                     <td className="px-5 py-4">
                                         <div>
@@ -336,6 +341,34 @@ function OrganizationDialog({
                                     </span>
                                 </span>
                             </label>
+                            <Field label="Upload de arquivos">
+                                <div className="relative">
+                                    <input
+                                        name="mediaStorageGb"
+                                        type="number"
+                                        min="0"
+                                        max="1000"
+                                        step="1"
+                                        defaultValue={
+                                            dialog.organization.mediaStorageBytes == null
+                                                ? ''
+                                                : Math.round(
+                                                      dialog.organization.mediaStorageBytes /
+                                                          1_000_000_000,
+                                                  )
+                                        }
+                                        placeholder="Vazio: segue o plano"
+                                        className="h-11 w-full rounded-xl border border-border bg-[var(--control-bg)] px-3.5 pr-12 text-[13px] outline-none"
+                                    />
+                                    <span className="pointer-events-none absolute right-3.5 top-3.5 text-[10px] text-muted">
+                                        GB
+                                    </span>
+                                </div>
+                                <span className="mt-1.5 block text-[11px] font-normal text-muted">
+                                    Libera a biblioteca de arquivos e a entrega de PDF após a venda
+                                    com esta cota. Vazio volta ao plano; 0 bloqueia novos envios.
+                                </span>
+                            </Field>
                         </>
                     )}
                     <Field label="Motivo da alteração">
@@ -378,6 +411,7 @@ function OrganizationDialog({
 
 function subscriptionInput(form: FormData, reason: string) {
     const extendTrialDays = String(form.get('extendTrialDays') ?? '').trim();
+    const mediaStorageGb = String(form.get('mediaStorageGb') ?? '').trim();
     return {
         reason,
         planCode: String(form.get('planCode') ?? ''),
@@ -385,6 +419,7 @@ function subscriptionInput(form: FormData, reason: string) {
         ...(extendTrialDays ? { extendTrialDays: Number(extendTrialDays) } : {}),
         cancelAtPeriodEnd: form.get('cancelAtPeriodEnd') === 'on',
         billingExempt: form.get('billingExempt') === 'on',
+        mediaStorageBytes: mediaStorageGb ? Number(mediaStorageGb) * 1_000_000_000 : null,
     };
 }
 

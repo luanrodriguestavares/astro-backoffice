@@ -49,6 +49,8 @@ export interface PlatformAdminOrganization {
     subscriptionStatus: string | null;
     periodEndsAt: string | null;
     billingExempt?: boolean;
+    /** Upload de arquivos liberado pelo super admin (bytes); null segue o plano. */
+    mediaStorageBytes?: number | null;
     /** IP do cadastro da empresa (resposta a denúncias). */
     registrationIp?: string | null;
     /** Aceite da Política de Uso Aceitável (modo Produção). */
@@ -133,6 +135,7 @@ export interface PlatformBillingSummary {
         billingProvider: string | null;
         providerSubscriptionId: string | null;
         billingExempt?: boolean;
+        mediaStorageBytes?: number | null;
         cancelAtPeriodEnd: boolean;
     };
     plans: Array<{
@@ -310,6 +313,7 @@ export interface Product {
     shortDescription: string | null;
     description: string | null;
     imageFileId: string | null;
+    deliverableFileId?: string | null;
     /** Cor do produto (#rrggbb), usada no ícone do catálogo. Ausente antes da migração. */
     color?: string | null;
     status: 'draft' | 'active' | 'inactive';
