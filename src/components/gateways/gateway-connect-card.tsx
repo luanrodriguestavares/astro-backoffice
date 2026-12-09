@@ -214,18 +214,30 @@ export function GatewayConnectCard({
                                 <Icon name="check" />
                             </span>
                             <h3 className="mt-5 text-xl font-semibold">Gateway conectado</h3>
-                            <p className="mt-2 text-[13px] leading-5 text-muted">
-                                Copie agora os dados do webhook. O segredo não será exibido
-                                novamente.
-                            </p>
-                            <Secret label="Endpoint" value={created.webhookUrl ?? ''} />
-                            {created.webhookSecret && (
-                                <Secret label="Segredo" value={created.webhookSecret} />
+                            {created.webhookConfigured ? (
+                                <p className="mt-2 text-[13px] leading-5 text-muted">
+                                    Tudo pronto. O Astro já cadastrou o webhook na sua conta e vai
+                                    receber as confirmações de pagamento, estornos e assinaturas
+                                    automaticamente.
+                                </p>
+                            ) : (
+                                <>
+                                    <p className="mt-2 text-[13px] leading-5 text-muted">
+                                        Copie agora os dados do webhook. O segredo não será exibido
+                                        novamente.
+                                    </p>
+                                    <Secret label="Endpoint" value={created.webhookUrl ?? ''} />
+                                    {created.webhookSecret && (
+                                        <Secret label="Segredo" value={created.webhookSecret} />
+                                    )}
+                                </>
                             )}
                             <ol className="mt-4 list-decimal space-y-1.5 pl-5 text-[12px] leading-5 text-muted">
-                                {webhookSetupSteps(gateway.provider).map((step) => (
-                                    <li key={step}>{step}</li>
-                                ))}
+                                {webhookSetupSteps(gateway.provider, created.webhookConfigured).map(
+                                    (step) => (
+                                        <li key={step}>{step}</li>
+                                    ),
+                                )}
                             </ol>
                             <div className="mt-6 flex justify-end">
                                 <Button
@@ -413,13 +425,8 @@ function GatewayFields({
     if (provider === 'asaas')
         return (
             <>
+                {/* Só a chave: o Astro gera o token e cadastra o webhook no Asaas sozinho. */}
                 <Field name="apiKey" label="Chave de API ($aact_...)" secret required={!optional} />
-                <Field
-                    name="webhookSecret"
-                    label="Token de autenticação do webhook (32+ caracteres)"
-                    secret
-                    required={!optional}
-                />
             </>
         );
     if (provider === 'paypal')
@@ -550,10 +557,7 @@ function payload(provider: GatewayConnection['provider'], form: FormData) {
         credentials.webhookSecret = value('webhookSecret');
         publicConfiguration.paymentExpirationSeconds = 3600;
     }
-    if (provider === 'asaas') {
-        credentials.apiKey = value('apiKey');
-        credentials.webhookSecret = value('webhookSecret');
-    }
+    if (provider === 'asaas') credentials.apiKey = value('apiKey');
     if (provider === 'paypal') {
         credentials.clientId = value('clientId');
         credentials.clientSecret = value('clientSecret');
@@ -609,7 +613,14 @@ function stringConfig(connection: GatewayConnection | undefined, key: string) {
 }
 
 /** Onde cadastrar o endpoint em cada provider: é o passo em que o lojista mais trava. */
-function webhookSetupSteps(provider: GatewayConnection['provider']): string[] {
+function webhookSetupSteps(
+    provider: GatewayConnection['provider'],
+    webhookConfigured = false,
+): string[] {
+    if (provider === 'asaas' && webhookConfigured)
+        return [
+            'Para cobrar no checkout, deixe o campo de CPF/CNPJ visível: o Asaas exige o documento.',
+        ];
     switch (provider) {
         case 'stripe':
             return [

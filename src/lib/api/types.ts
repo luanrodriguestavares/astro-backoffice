@@ -303,6 +303,8 @@ export interface GatewayConnection {
     webhookPathToken?: string;
     webhookSecret?: string;
     webhookUrl?: string;
+    /** O Astro cadastrou o webhook no gateway sozinho (Asaas): nada a configurar no painel. */
+    webhookConfigured?: boolean;
 }
 
 export interface Product {
