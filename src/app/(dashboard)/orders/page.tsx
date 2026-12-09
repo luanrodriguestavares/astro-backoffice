@@ -4,6 +4,7 @@ import { OrdersTable, type OrderRow } from '@/components/orders/orders-table';
 import { apiFetch } from '@/lib/api/server';
 import { currentPermissions } from '@/lib/auth/permissions';
 import type { Customer, Payment } from '@/lib/api/types';
+import { isLive } from '@/lib/payments/environment';
 
 export default async function OrdersPage({
     searchParams,
@@ -20,15 +21,20 @@ export default async function OrdersPage({
         apiFetch<Payment[]>('/api/v1/payments'),
     ]);
     const currency = orders[0]?.currency ?? 'BRL';
-    const total = orders.reduce((sum, order) => sum + order.totalMinor, 0);
-    const paid = orders.reduce((sum, order) => sum + order.paidMinor, 0);
-    const outstanding = orders.reduce(
+    // Pedidos pagos em gateway de teste ficam fora dos indicadores (seguem na lista).
+    const testOrders = new Set(
+        payments.filter((payment) => !isLive(payment)).map((payment) => payment.orderId),
+    );
+    const liveOrders = orders.filter((order) => !testOrders.has(order.id));
+    const total = liveOrders.reduce((sum, order) => sum + order.totalMinor, 0);
+    const paid = liveOrders.reduce((sum, order) => sum + order.paidMinor, 0);
+    const outstanding = liveOrders.reduce(
         (sum, order) => sum + Math.max(0, order.totalMinor - order.paidMinor),
         0,
     );
-    const discounts = orders.reduce((sum, order) => sum + order.discountMinor, 0);
-    const refunded = orders.reduce((sum, order) => sum + order.refundedMinor, 0);
-    const completed = orders.filter(
+    const discounts = liveOrders.reduce((sum, order) => sum + order.discountMinor, 0);
+    const refunded = liveOrders.reduce((sum, order) => sum + order.refundedMinor, 0);
+    const completed = liveOrders.filter(
         (order) => order.paidMinor >= order.totalMinor && order.totalMinor > 0,
     ).length;
 

@@ -5,6 +5,7 @@ import { StatCard } from '@/components/ui/stat-card';
 import { apiFetch } from '@/lib/api/server';
 import { currentPermissions } from '@/lib/auth/permissions';
 import type { GatewayConnection, Organization, Payment } from '@/lib/api/types';
+import { isLive } from '@/lib/payments/environment';
 
 const gateways: GatewayDefinition[] = [
     {
@@ -100,8 +101,9 @@ export default async function GatewaysPage() {
             : undefined;
 
     const active = connections.filter((connection) => connection.status === 'active');
-    const current = period(payments, 0);
-    const previous = period(payments, 30);
+    const livePayments = payments.filter(isLive);
+    const current = period(livePayments, 0);
+    const previous = period(livePayments, 30);
     const currency = payments[0]?.currency ?? 'BRL';
 
     return (

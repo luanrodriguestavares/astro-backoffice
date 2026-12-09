@@ -5,6 +5,7 @@ import { apiFetchIfAllowed } from '@/lib/api/batched';
 import { apiFetch } from '@/lib/api/server';
 import { currentPermissions } from '@/lib/auth/permissions';
 import type { Customer, GatewayConnection, Payment, Refund } from '@/lib/api/types';
+import { isLive } from '@/lib/payments/environment';
 
 const successfulStatuses = ['approved', 'paid', 'captured', 'succeeded'];
 
@@ -16,7 +17,7 @@ export default async function PaymentsPage({
     const { payment, q = '', focus } = await searchParams;
     const highlightedPaymentId = focus ?? payment;
     // Tudo numa leva só; as permissões decidem depois o que entra na tela.
-    const [permissions, payments, allCustomers, allGateways, refunds] = await Promise.all([
+    const [permissions, allPayments, allCustomers, allGateways, refunds] = await Promise.all([
         currentPermissions(),
         apiFetch<Payment[]>('/api/v1/payments'),
         apiFetchIfAllowed<Customer[]>('/api/v1/customers', []),
@@ -25,7 +26,9 @@ export default async function PaymentsPage({
     ]);
     const customers = permissions.has('products.read') ? allCustomers : [];
     const gateways = permissions.has('gateway_connections.manage') ? allGateways : [];
-    const currency = payments[0]?.currency ?? 'BRL';
+    const currency = allPayments[0]?.currency ?? 'BRL';
+    // Os indicadores contam só a operação real; a lista abaixo mostra também os testes.
+    const payments = allPayments.filter(isLive);
     const approved = payments.filter((payment) => successfulStatuses.includes(payment.status));
     const received = approved.reduce((sum, payment) => sum + payment.capturedMinor, 0);
     const refunded = payments.reduce((sum, payment) => sum + payment.refundedMinor, 0);
@@ -77,7 +80,7 @@ export default async function PaymentsPage({
             </section>
             <PaymentsTable
                 key={`${q}:${highlightedPaymentId ?? ''}`}
-                payments={payments}
+                payments={allPayments}
                 customers={customers}
                 gateways={gateways}
                 highlightedPaymentId={highlightedPaymentId}

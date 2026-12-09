@@ -19,6 +19,7 @@ import { PageHelp } from '@/components/ui/page-help';
 import { StatCard } from '@/components/ui/stat-card';
 import { apiFetchIfAllowed } from '@/lib/api/batched';
 import { currentOrganization, currentUser } from '@/lib/auth/permissions';
+import { isLive } from '@/lib/payments/environment';
 import type {
     Checkout,
     GatewayConnection,
@@ -49,12 +50,16 @@ export default async function DashboardPage() {
     const canReadProducts = permissions.has('products.read');
     const canWriteProducts = permissions.has('products.write');
     const canManageGateways = permissions.has('gateway_connections.manage');
-    const payments = canReadPayments ? data[0] : [];
-    const subscriptions = canReadSubscriptions ? data[1] : [];
+    // Vendas de teste (gateway em sandbox, como o AstroTest) ficam fora dos indicadores.
+    const payments = canReadPayments ? data[0].filter(isLive) : [];
+    const subscriptions = canReadSubscriptions ? data[1].filter(isLive) : [];
     const gateways = canManageGateways ? data[2] : [];
     const products = canReadProducts ? data[3] : [];
     const checkouts = canReadProducts ? data[4] : [];
-    const refunds = canReadPayments ? data[5] : [];
+    const livePaymentIds = new Set(payments.map((payment) => payment.id));
+    const refunds = canReadPayments
+        ? data[5].filter((refund) => livePaymentIds.has(refund.paymentId))
+        : [];
 
     const approved = payments.filter((payment) => approvedStatuses.has(payment.status));
     const revenue = approved.reduce((sum, payment) => sum + capturedValue(payment), 0);

@@ -453,6 +453,8 @@ export interface Payment {
     orderId: string | null;
     customerId: string;
     gatewayConnectionId: string;
+    /** Ambiente do gateway: vendas em sandbox (AstroTest) não contam nos indicadores. */
+    environment?: 'sandbox' | 'production';
     status: string;
     amountMinor: number;
     currency: string;
@@ -677,6 +679,7 @@ export interface Refund {
 
 export interface Subscription {
     id: string;
+    environment?: 'sandbox' | 'production';
     customerId: string;
     productId: string;
     priceId: string;

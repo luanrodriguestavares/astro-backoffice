@@ -9,6 +9,7 @@ import { apiFetchIfAllowed } from '@/lib/api/batched';
 import { apiFetch } from '@/lib/api/server';
 import { currentPermissions } from '@/lib/auth/permissions';
 import type { Checkout, Customer, Product, Subscription } from '@/lib/api/types';
+import { isLive } from '@/lib/payments/environment';
 import { checkoutPublicUrl } from '@/lib/checkout/public-url';
 const activeStatuses = ['active', 'trialing'];
 
@@ -49,7 +50,10 @@ export default async function SubscriptionsPage({
         .filter((checkout) => checkout.plans.length > 0);
     const customerMap = new Map(customers.map((item) => [item.id, item]));
     const productMap = new Map(products.map((item) => [item.id, item]));
-    const active = subscriptions.filter((item) => activeStatuses.includes(item.status));
+    // Os indicadores contam só a operação real; a lista mostra também os testes.
+    const active = subscriptions.filter(
+        (item) => isLive(item) && activeStatuses.includes(item.status),
+    );
     const currency = subscriptions[0]?.currency ?? 'BRL';
     const recurringRevenue = active.reduce((sum, item) => sum + item.amountMinor, 0);
     const scheduledCancellation = active.filter((item) => item.cancelAtPeriodEnd).length;
