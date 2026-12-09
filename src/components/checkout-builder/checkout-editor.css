@@ -5518,3 +5518,20 @@ html .astro-checkout-editor .ce-toolbar-screen .custom-select-trigger {
     border-radius: 999px;
     background: rgb(115 123 119 / 30%);
 }
+
+/* O botão do Aster fica no canto do canvas, fora do painel de propriedades da direita. */
+body:has(.astro-checkout-editor) .ai-fab {
+    right: calc(320px + 24px);
+}
+
+@media (max-width: 1439px) {
+    body:has(.astro-checkout-editor) .ai-fab {
+        right: calc(304px + 24px);
+    }
+}
+
+@media (max-width: 1199px) {
+    body:has(.astro-checkout-editor) .ai-fab {
+        right: calc(280px + 24px);
+    }
+}
