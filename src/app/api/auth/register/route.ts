@@ -66,14 +66,24 @@ export async function POST(request: Request) {
         const destination = new URL('/dashboard', request.url);
         if (!input.invitationToken) destination.searchParams.set('onboarding', 'appearance');
         if (!session.user.emailVerified) {
+            // A API recusa o painel até o e-mail ser confirmado: a conta nova vai direto para a
+            // verificação, em vez de abrir o dashboard e cair na tela de erro.
             const verificationResult = await requestVerificationEmail(
                 input.email,
                 forwardedClientIp(request.headers),
             );
-            destination.searchParams.set('email', input.email);
-            destination.searchParams.set(
-                'verification',
-                verificationResult.sent ? 'sent' : 'failed',
+            const verification = new URL('/verify-email', request.url);
+            verification.searchParams.set('email', input.email);
+            verification.searchParams.set(
+                verificationResult.sent ? 'message' : 'error',
+                verificationResult.sent
+                    ? 'Enviamos o link de confirmação para o seu e-mail.'
+                    : 'Não conseguimos enviar o e-mail agora. Peça um novo link abaixo.',
+            );
+            return authenticatedRedirect(
+                request,
+                session,
+                `${verification.pathname}${verification.search}`,
             );
         }
         return authenticatedRedirect(

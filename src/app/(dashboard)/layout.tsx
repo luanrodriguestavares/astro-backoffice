@@ -40,6 +40,8 @@ async function dashboardContext() {
     } catch (error) {
         if (error instanceof AstroApiError && error.problem.status === 401)
             redirect('/api/auth/session-expired?next=/dashboard');
+        if (error instanceof AstroApiError && error.problem.code === 'EMAIL_VERIFICATION_REQUIRED')
+            redirect('/verify-email');
         throw error;
     }
 }
