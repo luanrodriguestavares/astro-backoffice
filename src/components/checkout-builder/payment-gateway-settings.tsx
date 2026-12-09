@@ -306,6 +306,32 @@ export function PaymentGatewaySettings({
                         </Button>
                     </div>
                 </section>
+
+                <div className="my-7 h-px bg-border" />
+
+                <section className="flex flex-col gap-4 rounded-2xl border border-brand/20 bg-brand-soft/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-start gap-3">
+                        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface text-brand-strong">
+                            <Icon name="lock" className="size-4" />
+                        </span>
+                        <div>
+                            <div className="flex items-center gap-2">
+                                <h3 className="text-[13px] font-semibold">
+                                    Use um domínio próprio
+                                </h3>
+                                <StatusBadge tone="ready">Recomendado</StatusBadge>
+                            </div>
+                            <p className="mt-1 text-[12px] leading-5 text-muted">
+                                Publique em um endereço como <b>pay.suaempresa.com.br</b> com um
+                                registro CNAME. O comprador paga no seu domínio, o que passa mais
+                                confiança, converte melhor e protege a sua marca.
+                            </p>
+                        </div>
+                    </div>
+                    <ButtonLink href="/domains" variant="secondary" className="shrink-0">
+                        Configurar domínio
+                    </ButtonLink>
+                </section>
             </ModalBody>
 
             <ModalFooter>

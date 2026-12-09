@@ -82,8 +82,11 @@ export function formatAdminDate(value: string | null, withTime = false) {
 export function formatPlanName(code: string | null) {
     if (!code) return 'Sem plano';
     const labels: Record<string, string> = {
-        essential: 'Essencial',
-        pro: 'Pro',
+        essential: 'Starter',
+        pro: 'Growth',
+        scale: 'Scale',
+        advanced: 'Avançado',
+        high_volume: 'Alto volume',
         enterprise: 'Enterprise',
     };
     return labels[code] ?? code;

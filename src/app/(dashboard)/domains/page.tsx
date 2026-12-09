@@ -15,7 +15,7 @@ export default async function DomainsPage() {
             <PageHeader
                 eyebrow="White-label"
                 title="Domínios do checkout"
-                description="Publique seu checkout em um endereço como checkout.empresa.com."
+                description="Prática recomendada: publique seu checkout em um endereço como pay.suaempresa.com.br, com um registro CNAME. Mais confiança para o comprador, mais conversão e sua marca protegida."
             />
             <CustomDomainManager
                 initialDomains={domains}

@@ -10,7 +10,8 @@ import { CustomSelect } from '@/components/ui/custom-select';
 import { GatewayMark } from '@/components/gateways/gateway-mark';
 import { Icon } from '@/components/ui/icon';
 import { showToast } from '@/components/ui/toast';
-import type { GatewayConnection } from '@/lib/api/types';
+import type { GatewayConnection, OrganizationProduction } from '@/lib/api/types';
+import { ProductionActivation } from '@/components/gateways/production-activation';
 import { useEscapeClose } from '@/hooks/use-escape-close';
 
 export type GatewayDefinition = {
@@ -24,11 +25,29 @@ export type GatewayDefinition = {
     methods: string[];
 };
 
-export function GatewayConnectCard({ gateway }: { gateway: GatewayDefinition }) {
+/** Estado do modo Produção da empresa, para o modal decidir se pede a ativação. */
+export type ProductionContext = {
+    production: OrganizationProduction;
+    organizationVersion: number;
+};
+
+export function GatewayConnectCard({
+    gateway,
+    productionContext,
+}: {
+    gateway: GatewayDefinition;
+    productionContext?: ProductionContext;
+}) {
     const router = useRouter();
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
     const [created, setCreated] = useState<GatewayConnection>();
+    const [environment, setEnvironment] = useState('sandbox');
+    const [production, setProduction] = useState(productionContext?.production);
+    // O gateway de teste só existe em sandbox; os reais pedem a ativação antes de ir para produção.
+    const sandboxOnly = gateway.provider === 'mock';
+    const blockedByActivation =
+        environment === 'production' && production !== undefined && !production.ready;
 
     useEscapeClose(open || Boolean(created), () => {
         if (created) setCreated(undefined);
@@ -124,14 +143,40 @@ export function GatewayConnectCard({ gateway }: { gateway: GatewayDefinition }) 
                                     <div className="mt-2">
                                         <CustomSelect
                                             name="environment"
-                                            defaultValue="sandbox"
-                                            options={[
-                                                { value: 'sandbox', label: 'Sandbox' },
-                                                { value: 'production', label: 'Produção' },
-                                            ]}
+                                            value={environment}
+                                            onValueChange={setEnvironment}
+                                            options={
+                                                sandboxOnly
+                                                    ? [{ value: 'sandbox', label: 'Sandbox' }]
+                                                    : [
+                                                          { value: 'sandbox', label: 'Sandbox' },
+                                                          {
+                                                              value: 'production',
+                                                              label: 'Produção',
+                                                          },
+                                                      ]
+                                            }
                                         />
                                     </div>
                                 </label>
+                                {blockedByActivation && productionContext && production && (
+                                    <ProductionActivation
+                                        production={production}
+                                        organizationVersion={productionContext.organizationVersion}
+                                        onActivated={(next) => {
+                                            setProduction(next);
+                                            router.refresh();
+                                        }}
+                                    />
+                                )}
+                                {environment === 'production' && !blockedByActivation && (
+                                    <p className="rounded-2xl border border-brand/15 bg-brand-soft/60 p-3.5 text-[12px] leading-5 text-muted sm:col-span-2">
+                                        <b className="text-foreground">Migração zero risco:</b> você
+                                        pode usar o Astro só para novos planos e assinaturas. As
+                                        assinaturas que já existem continuam rodando normalmente
+                                        neste gateway, sem mudança.
+                                    </p>
+                                )}
                                 <GatewayFields provider={gateway.provider} />
                             </div>
                             <div className="mt-7 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -143,7 +188,7 @@ export function GatewayConnectCard({ gateway }: { gateway: GatewayDefinition }) 
                                 >
                                     Cancelar
                                 </Button>
-                                <Button variant="primary" disabled={loading}>
+                                <Button variant="primary" disabled={loading || blockedByActivation}>
                                     {loading ? 'Validando...' : 'Conectar gateway'}
                                 </Button>
                             </div>

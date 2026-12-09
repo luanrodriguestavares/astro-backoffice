@@ -6,6 +6,7 @@ import { ConnectedGatewayCard } from '@/components/gateways/connected-gateway-ca
 import {
     GatewayConnectCard,
     type GatewayDefinition,
+    type ProductionContext,
 } from '@/components/gateways/gateway-connect-card';
 import { GatewayMark } from '@/components/gateways/gateway-mark';
 import { Button } from '@/components/ui/button';
@@ -45,11 +46,13 @@ export function GatewayCenter({
     payments,
     gateways,
     canReadPayments,
+    productionContext,
 }: {
     connections: GatewayConnection[];
     payments: Payment[];
     gateways: GatewayDefinition[];
     canReadPayments: boolean;
+    productionContext?: ProductionContext;
 }) {
     const [filter, setFilter] = useState<Filter>('all');
     const [query, setQuery] = useState('');
@@ -78,6 +81,33 @@ export function GatewayCenter({
 
     return (
         <div className="space-y-5">
+            {connections.length > 0 &&
+                connections.every((connection) => connection.environment === 'sandbox') && (
+                    <section className="glass-panel flex flex-col gap-3 rounded-[22px] p-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex items-start gap-3">
+                            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-strong">
+                                <Icon name="play" className="size-4" />
+                            </span>
+                            <div>
+                                <h2 className="text-[13px] font-semibold">
+                                    Você está no modo de teste
+                                </h2>
+                                <p className="mt-0.5 text-[12px] leading-5 text-muted">
+                                    O AstroTest já vem conectado: crie um produto e veja o checkout
+                                    funcionando sem chaves reais. Para vender, conecte seu gateway
+                                    em Produção. O dinheiro cai direto na sua conta dele, nunca no
+                                    Astro.
+                                </p>
+                            </div>
+                        </div>
+                        <a
+                            href="/products"
+                            className="shrink-0 text-[12px] font-semibold text-brand-strong hover:underline"
+                        >
+                            Criar produto de teste →
+                        </a>
+                    </section>
+                )}
             <section className="glass-panel rounded-[22px] p-2.5 sm:flex sm:items-center sm:justify-between">
                 <div className="ui-tabs">
                     {(
@@ -161,7 +191,11 @@ export function GatewayCenter({
                     </div>
                     <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
                         {visibleGateways.map((gateway) => (
-                            <GatewayConnectCard key={gateway.provider} gateway={gateway} />
+                            <GatewayConnectCard
+                                key={gateway.provider}
+                                gateway={gateway}
+                                productionContext={productionContext}
+                            />
                         ))}
                         {visibleCatalog.map((item) => (
                             <article

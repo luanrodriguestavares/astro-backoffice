@@ -73,8 +73,15 @@ export default async function DashboardPage() {
     const currentPeriod = periodMetrics(payments, 0, 30);
     const previousPeriod = periodMetrics(payments, 30, 30);
     const hasGateway = gateways.some((item) => item.status === 'active');
+    // Conta nova já nasce com o AstroTest (sandbox); a etapa final é um gateway real em produção.
+    const hasProductionGateway = gateways.some(
+        (item) =>
+            item.status === 'active' &&
+            item.provider !== 'mock' &&
+            item.environment === 'production',
+    );
     const hasProduct = products.some((item) => item.status === 'active');
-    const setupDone = Number(hasGateway) + Number(hasProduct) + 1;
+    const setupDone = Number(hasGateway) + Number(hasProduct) + Number(hasProductionGateway) + 1;
     const gatewayData = gatewayBreakdown(approved, gateways);
     const activities = recentActivities({
         payments,
@@ -115,10 +122,11 @@ export default async function DashboardPage() {
                     }
                 />
 
-                {(canManageGateways || canWriteProducts) && setupDone < 3 && (
+                {(canManageGateways || canWriteProducts) && setupDone < 4 && (
                     <OnboardingHero
                         setupDone={setupDone}
                         hasGateway={hasGateway}
+                        hasProductionGateway={hasProductionGateway}
                         hasProduct={hasProduct}
                         canManageGateways={canManageGateways}
                         canWriteProducts={canWriteProducts}
@@ -303,20 +311,24 @@ function RestrictedOverview() {
 function OnboardingHero({
     setupDone,
     hasGateway,
+    hasProductionGateway,
     hasProduct,
     canManageGateways,
     canWriteProducts,
 }: {
     setupDone: number;
     hasGateway: boolean;
+    hasProductionGateway: boolean;
     hasProduct: boolean;
     canManageGateways: boolean;
     canWriteProducts: boolean;
 }) {
     const nextAction =
         canManageGateways && !hasGateway
-            ? { href: '/gateways', label: 'Conectar gateway' }
-            : { href: '/products', label: 'Cadastrar produto' };
+            ? { href: '/gateways', label: 'Conectar gateway de teste' }
+            : canWriteProducts && !hasProduct
+              ? { href: '/products', label: 'Criar produto de teste' }
+              : { href: '/gateways', label: 'Ativar produção' };
     return (
         <section
             data-variant="final"
@@ -324,7 +336,7 @@ function OnboardingHero({
             className="aurora-block mb-4 grid gap-10 p-7 sm:p-10 lg:grid-cols-[minmax(0,1.25fr)_minmax(300px,.75fr)] lg:items-end lg:p-12"
         >
             <div>
-                <p className="aurora-eyebrow">Primeiros passos · {setupDone} de 3</p>
+                <p className="aurora-eyebrow">Primeiros passos · {setupDone} de 4</p>
                 <h2
                     id="onboarding-hero-title"
                     className="mt-5 text-[34px] leading-[1.04] text-[#f4f4f4] sm:text-[44px] xl:text-[52px]"
@@ -335,9 +347,10 @@ function OnboardingHero({
                     <span className="aurora-accent">Agora dê forma à venda.</span>
                 </h2>
                 <div className="mt-8 flex flex-wrap items-center gap-x-10 gap-y-5">
-                    <p className="max-w-[300px] text-[13px] leading-6 text-[#c4d2ca]">
-                        Conclua os passos essenciais e o Astro fica pronto para receber seus
-                        primeiros pagamentos.
+                    <p className="max-w-[340px] text-[13px] leading-6 text-[#c4d2ca]">
+                        Sua conta já vem com o AstroTest, um gateway de teste: crie um produto e
+                        veja o checkout funcionando em minutos, sem chaves reais. Quando quiser
+                        vender, conecte seu gateway em produção.
                     </p>
                     <Link href={nextAction.href} className="aurora-cta">
                         {nextAction.label}
@@ -350,16 +363,23 @@ function OnboardingHero({
                 <SetupStep
                     index={2}
                     done={hasGateway}
-                    label="Conectar gateway"
-                    detail="Stripe, Mercado Pago, Asaas e outros"
+                    label="Gateway de teste conectado"
+                    detail="AstroTest, para simular pagamentos"
                     href={canManageGateways ? '/gateways' : undefined}
                 />
                 <SetupStep
                     index={3}
                     done={hasProduct}
-                    label="Cadastrar produto"
-                    detail="O que você vai vender no checkout"
+                    label="Criar produto e ver o checkout"
+                    detail="Teste a compra de ponta a ponta no sandbox"
                     href={canWriteProducts ? '/products' : undefined}
+                />
+                <SetupStep
+                    index={4}
+                    done={hasProductionGateway}
+                    label="Ativar produção"
+                    detail="Asaas, Stripe ou Mercado Pago. Migração zero risco: use só em novas assinaturas, se quiser; as antigas seguem no gateway atual."
+                    href={canManageGateways ? '/gateways' : undefined}
                 />
             </ol>
         </section>

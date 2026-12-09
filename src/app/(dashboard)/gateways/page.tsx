@@ -4,7 +4,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
 import { apiFetch } from '@/lib/api/server';
 import { currentPermissions } from '@/lib/auth/permissions';
-import type { GatewayConnection, Payment } from '@/lib/api/types';
+import type { GatewayConnection, Organization, Payment } from '@/lib/api/types';
 
 const gateways: GatewayDefinition[] = [
     {
@@ -80,16 +80,24 @@ function availableGateways() {
         (gateway) => gateway.provider !== 'abacate_pay' || abacatePayEnabled,
     );
     if (enabled === undefined || enabled.length === 0) return featureEnabled;
-    return featureEnabled.filter((gateway) => enabled.includes(gateway.provider));
+    // O AstroTest (sandbox) fica sempre disponível: não movimenta dinheiro real.
+    return featureEnabled.filter(
+        (gateway) => gateway.provider === 'mock' || enabled.includes(gateway.provider),
+    );
 }
 
 export default async function GatewaysPage() {
     const permissions = await currentPermissions();
     const canReadPayments = permissions.has('payments.read');
-    const [connections, payments] = await Promise.all([
+    const [connections, payments, organization] = await Promise.all([
         apiFetch<GatewayConnection[]>('/api/v1/gateway-connections'),
         canReadPayments ? apiFetch<Payment[]>('/api/v1/payments') : Promise.resolve([]),
+        apiFetch<Organization>('/api/v1/organizations/current').catch(() => undefined),
     ]);
+    const productionContext =
+        organization?.production && organization.version !== undefined
+            ? { production: organization.production, organizationVersion: organization.version }
+            : undefined;
 
     const active = connections.filter((connection) => connection.status === 'active');
     const current = period(payments, 0);
@@ -156,6 +164,7 @@ export default async function GatewaysPage() {
                     payments={payments}
                     gateways={availableGateways()}
                     canReadPayments={canReadPayments}
+                    productionContext={productionContext}
                 />
             </div>
         </>

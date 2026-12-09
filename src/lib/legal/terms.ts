@@ -8,3 +8,10 @@ const landing = (process.env.NEXT_PUBLIC_LANDING_URL ?? 'http://localhost:4321')
 
 export const termsUrl = `${landing}/termos`;
 export const privacyUrl = `${landing}/privacidade`;
+
+/**
+ * Política de Uso Aceitável (landing: /uso-aceitavel). Aceita pela empresa para ativar o modo
+ * Produção; precisa bater com ACCEPTABLE_USE_VERSION da API.
+ */
+export const ACCEPTABLE_USE_VERSION = '2026-12-09';
+export const acceptableUseUrl = `${landing}/uso-aceitavel`;

@@ -97,7 +97,9 @@ export function OrganizationAdminTable({
                                 <th className="px-5 py-3.5 font-semibold">Plano</th>
                                 <th className="px-5 py-3.5 font-semibold">Assinatura</th>
                                 <th className="px-5 py-3.5 font-semibold">Equipe</th>
-                                <th className="px-5 py-3.5 font-semibold">Criada em</th>
+                                <th className="px-5 py-3.5 font-semibold">
+                                    Criada em · conformidade
+                                </th>
                                 <th className="px-6 py-3.5 text-right font-semibold">Ações</th>
                             </tr>
                         </thead>
@@ -149,6 +151,16 @@ export function OrganizationAdminTable({
                                     <td className="px-5 py-4">{organization.memberCount}</td>
                                     <td className="px-5 py-4 text-muted">
                                         {formatAdminDate(organization.createdAt)}
+                                        {organization.registrationIp && (
+                                            <p className="mt-1 font-mono text-[10px]">
+                                                IP {organization.registrationIp}
+                                            </p>
+                                        )}
+                                        <p className="mt-1 text-[10px]">
+                                            {organization.acceptableUse
+                                                ? `PUA aceita em ${formatAdminDate(organization.acceptableUse.acceptedAt)}${organization.acceptableUse.ip ? ` · ${organization.acceptableUse.ip}` : ''}`
+                                                : 'Sem aceite da PUA (só sandbox)'}
+                                        </p>
                                     </td>
                                     <td className="px-6 py-4">
                                         <div className="flex justify-end gap-2">

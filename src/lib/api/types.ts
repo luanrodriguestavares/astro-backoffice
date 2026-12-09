@@ -49,6 +49,10 @@ export interface PlatformAdminOrganization {
     subscriptionStatus: string | null;
     periodEndsAt: string | null;
     billingExempt?: boolean;
+    /** IP do cadastro da empresa (resposta a denúncias). */
+    registrationIp?: string | null;
+    /** Aceite da Política de Uso Aceitável (modo Produção). */
+    acceptableUse?: { version: string; acceptedAt: string; ip: string | null } | null;
 }
 
 export interface PlatformAdminUser {
@@ -250,6 +254,8 @@ export interface Organization {
     documentType?: string | null;
     /** Só os últimos dígitos (ex.: "•••• 0100"). */
     documentNumberMasked?: string | null;
+    /** Modo Produção: CPF/CNPJ válido + aceite da Política de Uso Aceitável. */
+    production?: OrganizationProduction;
     displayName?: string;
     slug?: string;
     status?: string;
@@ -261,6 +267,14 @@ export interface Organization {
     role?: string;
     permissions?: string[];
     version?: number;
+}
+
+export interface OrganizationProduction {
+    ready: boolean;
+    documentReady: boolean;
+    acceptableUseReady: boolean;
+    acceptableUseVersion: string;
+    acceptableUseAcceptedAt: string | null;
 }
 
 export interface GatewayConnection {
