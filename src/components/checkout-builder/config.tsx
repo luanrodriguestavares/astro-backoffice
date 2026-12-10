@@ -68,6 +68,7 @@ import {
 import { CheckoutActionButton, CheckoutVideo } from '@astro/checkout-renderer/video-player';
 
 import { CheckoutSelectField } from '@/components/checkout-builder/checkout-select-field';
+import { previewPlanCards } from '@/lib/checkout/plan-cards';
 import { ColorPickerField } from '@/components/checkout-builder/color-picker-field';
 
 type BuilderMediaContextValue = {
@@ -184,6 +185,24 @@ const BuilderPaymentSelectionContext = createContext<{
     selected?: string;
     select(id: string | undefined): void;
 } | null>(null);
+
+/**
+ * Preço escolhido na prévia: a única fonte de verdade para o plano marcado, o resumo, o Pix e
+ * a página de sucesso, como a sessão é no checkout publicado. Sem escolha, vale o preço padrão.
+ */
+const BuilderPriceSelectionContext = createContext<{
+    selected?: string;
+    select(priceId: string): void;
+} | null>(null);
+
+function useBuilderMainPrice(products: readonly CheckoutProductPrice[]) {
+    const selected = useContext(BuilderPriceSelectionContext)?.selected;
+    return (
+        products.find((item) => item.priceId === selected) ??
+        products.find((item) => item.isDefault) ??
+        products[0]
+    );
+}
 
 type BuilderPropsBase = {
     hero: {
@@ -1803,6 +1822,7 @@ const checkoutBuilderBaseConfig: Config<BuilderProps, BuilderRootProps> = {
         render: function CheckoutRootRender({ children, ...theme }) {
             const isStaticPreview = useContext(CheckoutBuilderStaticContext);
             const [selectedPayment, setSelectedPayment] = useState<string>();
+            const [selectedPrice, setSelectedPrice] = useState<string>();
             const palette = resolvePalette(theme);
             const colorScheme = theme.themeMode === 'system' ? 'light dark' : theme.themeMode;
             return (
@@ -1857,9 +1877,13 @@ const checkoutBuilderBaseConfig: Config<BuilderProps, BuilderRootProps> = {
                         <BuilderPaymentSelectionContext.Provider
                             value={{ selected: selectedPayment, select: setSelectedPayment }}
                         >
-                            <div data-checkout-sections style={{ display: 'contents' }}>
-                                {children}
-                            </div>
+                            <BuilderPriceSelectionContext.Provider
+                                value={{ selected: selectedPrice, select: setSelectedPrice }}
+                            >
+                                <div data-checkout-sections style={{ display: 'contents' }}>
+                                    {children}
+                                </div>
+                            </BuilderPriceSelectionContext.Provider>
                         </BuilderPaymentSelectionContext.Provider>
                     </main>
                 </div>
@@ -2998,7 +3022,7 @@ const checkoutBuilderBaseConfig: Config<BuilderProps, BuilderRootProps> = {
                     arrayFields: {
                         name: { type: 'text', label: 'Nome' },
                         priceId: priceLinkField,
-                        price: { type: 'text', label: 'Preço exibido' },
+                        price: { type: 'text', label: 'Preço exibido (só sem preço vinculado)' },
                         period: { type: 'text', label: 'Período (ex.: /mês)' },
                         originalPrice: { type: 'text', label: 'Preço antigo (riscado)' },
                         description: { type: 'textarea', label: 'Descrição' },
@@ -3912,7 +3936,7 @@ function ProductSummaryPreview({
     const products = useContext(CheckoutBuilderProductsContext);
     const method = useContext(BuilderPaymentSelectionContext)?.selected;
     const navigate = useBuilderTestNavigation();
-    const main = products.find((item) => item.isDefault) ?? products[0];
+    const main = useBuilderMainPrice(products);
     const price = main ? formatMinor(main.amountMinor, main.currency) : 'R$ 97,00';
     const product = {
         name: main?.productName ?? 'Seu produto',
@@ -3963,7 +3987,7 @@ const samplePixCode =
 function PendingPaymentPreview({ kind }: { kind: 'pix' | 'boleto' }) {
     const products = useContext(CheckoutBuilderProductsContext);
     const navigate = useBuilderTestNavigation();
-    const main = products.find((item) => item.isDefault) ?? products[0];
+    const main = useBuilderMainPrice(products);
     return (
         <div key={kind} style={{ display: 'grid', placeItems: 'center', padding: '32px 0 56px' }}>
             <div style={{ width: '100%', maxWidth: 520 }}>
@@ -4012,9 +4036,9 @@ function PaymentStatusPreview({ props }: { props: BuilderProps['payment_status']
     const products = useContext(CheckoutBuilderProductsContext);
     const method = useContext(BuilderPaymentSelectionContext)?.selected;
     const navigate = useBuilderTestNavigation();
+    const main = useBuilderMainPrice(products);
     if (pageKind === 'pix' || pageKind === 'boleto')
         return <PendingPaymentPreview kind={pageKind} />;
-    const main = products.find((item) => item.isDefault) ?? products[0];
     const sample = {
         name: 'Maria Souza',
         email: 'maria@exemplo.com',
@@ -5999,13 +6023,6 @@ function formatDeadline(value: string) {
 }
 
 /** Benefícios do plano: um por linha no editor. */
-function featureLines(value: string | undefined) {
-    return (value ?? '')
-        .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean);
-}
-
 /** Pré-visualização dos planos: selecionável no editor quando há preço vinculado. */
 function CountdownPreview({ layout, title, deadline }: BuilderProps['countdown']) {
     const isStatic = useContext(CheckoutBuilderStaticContext);
@@ -6157,8 +6174,9 @@ function CatalogPlansPreview({
     description?: string;
 }) {
     const prices = useCatalogPlanPrices();
-    const main = prices.find((price) => price.isDefault) ?? prices[0];
-    const [selected, setSelected] = useState<string | undefined>(undefined);
+    const products = useContext(CheckoutBuilderProductsContext);
+    const selection = useContext(BuilderPriceSelectionContext);
+    const main = useBuilderMainPrice(products);
     if (prices.length === 0)
         return (
             <CheckoutPlans
@@ -6174,8 +6192,8 @@ function CatalogPlansPreview({
             title={title}
             description={description || undefined}
             prices={prices}
-            selectedPriceId={selected ?? main?.priceId}
-            onChoosePrice={setSelected}
+            selectedPriceId={main?.priceId}
+            onChoosePrice={(priceId) => selection?.select(priceId)}
         />
     );
 }
@@ -6191,16 +6209,25 @@ function PlansPreview({
     description?: string;
     plans: BuilderProps['plan_comparison']['plans'];
 }) {
-    const selectable = plans.some((plan) => Boolean(plan.priceId));
-    const featuredIndex = plans.findIndex((plan) => plan.featured);
-    const [selected, setSelected] = useState(featuredIndex >= 0 ? featuredIndex : 0);
+    const products = useContext(CheckoutBuilderProductsContext);
+    const selection = useContext(BuilderPriceSelectionContext);
+    const main = useBuilderMainPrice(products);
+    const cards = previewPlanCards(plans, products, main?.priceId);
     return (
         <CheckoutPlans
             layout={layout}
             title={title}
             description={description || undefined}
-            plans={plans.map((plan) => ({ ...plan, features: featureLines(plan.features) }))}
-            {...(selectable ? { selectedIndex: selected, onSelect: setSelected } : {})}
+            plans={cards.plans}
+            {...(cards.selectable
+                ? {
+                      selectedIndex: cards.selectedIndex,
+                      onSelect: (index: number) => {
+                          const priceId = cards.linked[index];
+                          if (priceId) selection?.select(priceId);
+                      },
+                  }
+                : {})}
         />
     );
 }

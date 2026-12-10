@@ -15,6 +15,7 @@ const scopeLabels: Record<string, string> = {
     'publication_requests:write': 'Solicitar publicação para sua aprovação',
     'gateway_connections:initiate': 'Abrir a configuração segura de gateways',
     'integrations:read': 'Consultar instruções de SDK, API e webhooks',
+    'sales:read': 'Ver totais agregados de vendas e assinaturas (sem dados de compradores)',
 };
 
 export function AgentConsent({
