@@ -40,7 +40,7 @@ export async function proxy(request: NextRequest) {
     }
 
     const login = new URL('/login', request.url);
-    login.searchParams.set('next', `${request.nextUrl.pathname}${request.nextUrl.search}`);
+    login.searchParams.set('next', request.nextUrl.pathname);
     const response = NextResponse.redirect(login);
     response.cookies.delete('astro_access');
     response.cookies.delete('astro_refresh');
@@ -103,7 +103,6 @@ export const config = {
         '/webhooks/:path*',
         '/pixels/:path*',
         '/admin/:path*',
-        '/agent-connections/:path*',
         '/partners/:path*',
     ],
 };
