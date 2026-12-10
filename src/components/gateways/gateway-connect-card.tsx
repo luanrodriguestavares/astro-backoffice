@@ -232,7 +232,7 @@ export function GatewayConnectCard({
                                     )}
                                 </>
                             )}
-                            <ol className="mt-4 list-decimal space-y-1.5 pl-5 text-[12px] leading-5 text-muted">
+                            <ol className="mt-4 list-decimal empty:hidden space-y-1.5 pl-5 text-[12px] leading-5 text-muted">
                                 {webhookSetupSteps(gateway.provider, created.webhookConfigured).map(
                                     (step) => (
                                         <li key={step}>{step}</li>
@@ -382,8 +382,8 @@ function GatewayFields({
     if (provider === 'stripe')
         return (
             <>
+                {/* O webhook é criado pelo Astro na conta Stripe: só as chaves são pedidas. */}
                 <Field name="secretKey" label="Secret key" secret required={!optional} />
-                <Field name="webhookSecret" label="Webhook secret" secret required={!optional} />
                 {/* Sem ela o checkout não mostra o cartão. O produto das assinaturas na
                     Stripe é criado pelo Astro, espelhando o produto do catálogo. */}
                 <Field
@@ -397,16 +397,16 @@ function GatewayFields({
     if (provider === 'mercado_pago')
         return (
             <>
+                {/* As notificações chegam pela URL que o Astro envia em cada cobrança. */}
                 <Field name="accessToken" label="Access token" secret required={!optional} />
-                <Field name="webhookSecret" label="Webhook secret" secret required={!optional} />
                 <Field
                     name="publicKey"
                     label="Public key (necessária para cartão no checkout)"
                     defaultValue={stringConfig(connection, 'publicKey')}
                     required={false}
                 />
-                {/* As notificações chegam pelo webhook cadastrado no painel do Mercado Pago
-                    (passo a passo ao concluir), sem precisar de uma URL por conexão. */}
+                {/* As notificações chegam pela URL que o Astro envia em cada cobrança.
+                    Nada a cadastrar no painel do Mercado Pago. */}
                 <Field
                     name="subscriptionBackUrl"
                     label="Página de retorno das assinaturas (opcional, HTTPS)"
@@ -433,8 +433,8 @@ function GatewayFields({
         return (
             <>
                 <Field name="clientId" label="Client ID" required={!optional} />
+                {/* O webhook é cadastrado pelo Astro no app do PayPal. */}
                 <Field name="clientSecret" label="Client secret" secret required={!optional} />
-                <Field name="webhookId" label="Webhook ID" required={!optional} />
                 <Field
                     name="returnUrl"
                     label="Página de retorno após o pagamento (HTTPS)"
@@ -542,12 +542,10 @@ function payload(provider: GatewayConnection['provider'], form: FormData) {
     const publicConfiguration: Record<string, unknown> = {};
     if (provider === 'stripe') {
         credentials.secretKey = value('secretKey');
-        credentials.webhookSecret = value('webhookSecret');
         publicConfiguration.publishableKey = value('publishableKey');
     }
     if (provider === 'mercado_pago') {
         credentials.accessToken = value('accessToken');
-        credentials.webhookSecret = value('webhookSecret');
         // Sem a public key a conexão fica só com Pix; com ela, o checkout aceita cartão.
         publicConfiguration.publicKey = value('publicKey');
         publicConfiguration.subscriptionBackUrl = value('subscriptionBackUrl');
@@ -561,7 +559,6 @@ function payload(provider: GatewayConnection['provider'], form: FormData) {
     if (provider === 'paypal') {
         credentials.clientId = value('clientId');
         credentials.clientSecret = value('clientSecret');
-        credentials.webhookSecret = value('webhookId');
         publicConfiguration.returnUrl = value('returnUrl');
     }
     if (provider === 'mock') {
@@ -617,10 +614,17 @@ function webhookSetupSteps(
     provider: GatewayConnection['provider'],
     webhookConfigured = false,
 ): string[] {
-    if (provider === 'asaas' && webhookConfigured)
-        return [
-            'Para cobrar no checkout, deixe o campo de CPF/CNPJ visível: o Asaas exige o documento.',
-        ];
+    if (webhookConfigured) {
+        if (provider === 'asaas')
+            return [
+                'Para cobrar no checkout, deixe o campo de CPF/CNPJ visível: o Asaas exige o documento.',
+            ];
+        if (provider === 'mercado_pago')
+            return [
+                'Para aceitar cartão no checkout, copie a Public key em Suas integrações → Credenciais e informe na conexão.',
+            ];
+        return [];
+    }
     switch (provider) {
         case 'stripe':
             return [
