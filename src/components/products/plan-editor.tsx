@@ -1,11 +1,12 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { createContext, useContext, useId, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { CustomSelect } from '@/components/ui/custom-select';
 import { Icon } from '@/components/ui/icon';
-import type { Product } from '@/lib/api/types';
+import type { GatewayConnection, Product } from '@/lib/api/types';
+import { gatewayDisplayName, gatewaysBelowMinimum } from '@/lib/gateways/minimums';
 
 import {
     activePrices,
@@ -32,6 +33,9 @@ const inputClass =
 function borderFor(error: unknown) {
     return error ? 'border-danger/60' : 'border-border';
 }
+
+/** Gateways ativos da conta, para avisar no preço quando algum deles recusaria o valor. */
+export const GatewayProvidersContext = createContext<readonly GatewayConnection['provider'][]>([]);
 
 export function money(value: number, currency = 'BRL') {
     return new Intl.NumberFormat('pt-BR', { style: 'currency', currency }).format(value / 100);
@@ -459,6 +463,10 @@ function PriceRow({
     const saved = Boolean(price.id);
     const recurring = price.pricingType === 'recurring';
     const choice = intervalChoice(price);
+    const belowMinimum = gatewaysBelowMinimum(
+        price.amountMinor,
+        useContext(GatewayProvidersContext),
+    );
     const discount =
         monthlyMinor === undefined ? undefined : annualDiscount(monthlyMinor, price.amountMinor);
     const months = price.interval === 'year' ? price.intervalCount * 12 : price.intervalCount;
@@ -544,6 +552,24 @@ function PriceRow({
                     </Button>
                 )}
             </div>
+
+            {belowMinimum.length > 0 && (
+                <p
+                    role="alert"
+                    className="mt-2 flex items-start gap-1.5 text-[11.5px] leading-4 text-warning"
+                >
+                    <Icon name="alert" className="mt-px size-3.5 shrink-0" />
+                    <span>
+                        {belowMinimum
+                            .map(
+                                ({ provider, minimumMinor }) =>
+                                    `${gatewayDisplayName[provider]} só aceita cobranças a partir de ${money(minimumMinor)}`,
+                            )
+                            .join('; ')}
+                        . Vendas com este valor serão recusadas por esse gateway.
+                    </span>
+                </p>
+            )}
 
             {(discount !== undefined || perMonth !== undefined) && price.amountMinor > 0 && (
                 <p className="mt-2 text-[11px] text-muted">

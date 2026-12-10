@@ -21,9 +21,9 @@ import { Icon, type IconName } from '@/components/ui/icon';
 import { CustomSelect, type SelectOption } from '@/components/ui/custom-select';
 import { showToast } from '@/components/ui/toast';
 import { useEscapeClose } from '@/hooks/use-escape-close';
-import type { MediaFile, Plan, Price, Product } from '@/lib/api/types';
+import type { GatewayConnection, MediaFile, Plan, Price, Product } from '@/lib/api/types';
 
-import { PlanCard } from './plan-editor';
+import { GatewayProvidersContext, PlanCard } from './plan-editor';
 import {
     legacyPlanFromPrice,
     newPlan,
@@ -43,6 +43,7 @@ export function ProductManager({
     prices,
     files,
     filesEnabled,
+    gatewayProviders = [],
     canWrite,
     initialQuery = '',
     focusId,
@@ -52,6 +53,8 @@ export function ProductManager({
     files: MediaFile[];
     /** Conta com upload de arquivos liberado (imagem do produto e PDF entregue após a venda). */
     filesEnabled: boolean;
+    /** Gateways ativos da conta: o preço abaixo do mínimo de algum deles mostra um aviso. */
+    gatewayProviders?: GatewayConnection['provider'][];
     canWrite: boolean;
     initialQuery?: string;
     focusId?: string;
@@ -438,7 +441,7 @@ export function ProductManager({
     });
 
     return (
-        <>
+        <GatewayProvidersContext.Provider value={gatewayProviders}>
             <section
                 data-tour="product-controls"
                 className="glass-panel mb-4 flex flex-col gap-3 rounded-[22px] p-2.5 sm:flex-row sm:items-center sm:justify-between"
@@ -910,7 +913,7 @@ export function ProductManager({
                 onSelect={setSelectedImageFileId}
                 onClose={() => setMediaPickerOpen(false)}
             />
-        </>
+        </GatewayProvidersContext.Provider>
     );
 }
 
