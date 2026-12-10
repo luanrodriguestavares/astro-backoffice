@@ -75,6 +75,7 @@ import { AiTargetRegistration } from '@/components/ai/ai-assistant';
 import { markAiApplied } from '@/components/ai/ai-chat';
 import { documentToPuck, puckToDocument } from '@/lib/checkout/puck-data';
 import {
+    checkoutGatewayNotices,
     checkoutReadinessIssues,
     enabledPaymentMethods,
     presentRequiredComponents,
@@ -2835,6 +2836,13 @@ export function CheckoutEditor({
         flowGatewayIds: paymentGatewayIds,
         connections: gatewayConnections,
     });
+    const gatewayNotices = checkoutGatewayNotices({
+        content: builderContent,
+        environment,
+        flowGatewayIds: paymentGatewayIds,
+        connections: gatewayConnections,
+        prices: checkout.products ?? [],
+    });
     const paymentErrors = paymentIssues.filter((issue) => issue.severity === 'error').length;
     const usableGatewayCount = gatewayConnections.filter(
         (connection) => connection.status !== 'disabled',
@@ -3168,11 +3176,27 @@ export function CheckoutEditor({
         }
         setState('published');
         setPublicationError(null);
-        showToast({
-            tone: 'success',
-            title: 'Checkout publicado',
-            description: 'A versão pública já está disponível para seus clientes.',
+        const notices = checkoutGatewayNotices({
+            content: checkoutData.content,
+            environment,
+            flowGatewayIds: paymentGatewayIds,
+            connections: gatewayConnections,
+            prices: checkout.products ?? [],
         });
+        showToast(
+            notices.length > 0
+                ? {
+                      tone: 'warning',
+                      title: 'Checkout publicado, com atenção',
+                      description: notices.join(' '),
+                      duration: 12_000,
+                  }
+                : {
+                      tone: 'success',
+                      title: 'Checkout publicado',
+                      description: 'A versão pública já está disponível para seus clientes.',
+                  },
+        );
     }
 
     async function openPreview() {
@@ -3704,6 +3728,7 @@ export function CheckoutEditor({
                 presentComponents={presentComponents}
                 connections={gatewayConnections}
                 publicationError={publicationError}
+                gatewayNotices={gatewayNotices}
                 onEnvironmentChange={changeEnvironment}
                 flowGatewayIds={paymentGatewayIds}
                 paymentFlowErrors={paymentErrors}

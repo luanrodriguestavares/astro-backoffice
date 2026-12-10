@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
+    checkoutGatewayNotices,
     checkoutReadinessIssues,
     connectionSupports,
     enabledPaymentMethods,
@@ -153,5 +154,55 @@ describe('gateway bindings', () => {
         });
 
         assert.deepEqual(issues, []);
+    });
+});
+
+describe('checkout gateway notices', () => {
+    const asaas = connection({ id: 'gwc_asaas', provider: 'asaas' });
+    const content = (showDocument: boolean) => [
+        { type: 'checkout_form', props: { showDocument } },
+        { type: 'payment_methods', props: { showCard: false, showBoleto: false } },
+    ];
+    const price = (amountMinor: number) => ({
+        productName: 'Diário de Leitura',
+        priceName: 'Único',
+        amountMinor,
+    });
+
+    it('warns when a price is below the minimum of the gateway that will charge it', () => {
+        const notices = checkoutGatewayNotices({
+            content: content(true),
+            environment: 'production',
+            flowGatewayIds: { pix: ['gwc_asaas'] },
+            connections: [asaas],
+            prices: [price(100)],
+        });
+        assert.equal(notices.length, 1);
+        assert.match(notices[0] ?? '', /Asaas \(Pix\) só aceita cobranças a partir de R\$\s5,00/);
+    });
+
+    it('explains that Asaas asks for CPF/CNPJ even with the field turned off', () => {
+        const notices = checkoutGatewayNotices({
+            content: content(false),
+            environment: 'production',
+            flowGatewayIds: { pix: ['gwc_asaas'] },
+            connections: [asaas],
+            prices: [price(1_000)],
+        });
+        assert.deepEqual(notices.length, 1);
+        assert.match(notices[0] ?? '', /exige CPF\/CNPJ/);
+    });
+
+    it('stays quiet when the price and the form already fit the gateway', () => {
+        assert.deepEqual(
+            checkoutGatewayNotices({
+                content: content(true),
+                environment: 'production',
+                flowGatewayIds: { pix: ['gwc_asaas'] },
+                connections: [asaas],
+                prices: [price(1_000)],
+            }),
+            [],
+        );
     });
 });

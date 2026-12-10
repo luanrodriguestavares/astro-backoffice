@@ -1,3 +1,4 @@
+import { gatewayDisplayName, gatewayMinimumAmountMinor } from '@/lib/gateways/minimums';
 import type {
     CheckoutEnvironment,
     CheckoutPaymentMethod,
@@ -119,4 +120,76 @@ function recordValue(value: unknown): Record<string, unknown> | undefined {
     return typeof value === 'object' && value !== null && !Array.isArray(value)
         ? (value as Record<string, unknown>)
         : undefined;
+}
+
+const methodLabel: Record<CheckoutPaymentMethod, string> = {
+    card: 'cartão',
+    pix: 'Pix',
+    boleto: 'boleto',
+};
+
+/**
+ * Avisos que não impedem publicar, mas que o lojista precisa saber antes da primeira venda:
+ * preço abaixo do mínimo do gateway (a venda seria recusada) e CPF/CNPJ exigido pelo gateway
+ * mesmo com o campo desligado no formulário.
+ */
+export function checkoutGatewayNotices({
+    content,
+    environment,
+    flowGatewayIds,
+    connections,
+    prices,
+}: {
+    content: readonly { type: string; props: unknown }[];
+    environment: CheckoutEnvironment;
+    flowGatewayIds: Readonly<Partial<Record<CheckoutPaymentMethod, readonly string[]>>>;
+    connections: readonly GatewayConnection[];
+    prices: readonly { priceName: string; productName: string; amountMinor: number }[];
+}): string[] {
+    const notices: string[] = [];
+    const documentShown = flattenComponents(content).some(
+        (component) =>
+            component.type === 'checkout_form' &&
+            recordValue(component.props)?.showDocument === true,
+    );
+    const belowMinimum = new Map<string, CheckoutPaymentMethod[]>();
+    const documentMethods: CheckoutPaymentMethod[] = [];
+    for (const method of enabledPaymentMethods(content)) {
+        const candidates = selectableConnections(connections, method, environment);
+        const bound = flowGatewayIds[method] ?? [];
+        // Gateways que a venda pode usar: os do fluxo, quando há fluxo; senão os compatíveis.
+        const used = bound.length
+            ? candidates.filter((candidate) => bound.includes(candidate.id))
+            : candidates;
+        for (const connection of used) {
+            const minimum = gatewayMinimumAmountMinor[connection.provider];
+            if (
+                minimum !== undefined &&
+                prices.some((price) => price.amountMinor > 0 && price.amountMinor < minimum)
+            )
+                belowMinimum.set(connection.provider, [
+                    ...(belowMinimum.get(connection.provider) ?? []),
+                    method,
+                ]);
+            if (connection.provider === 'asaas' && !documentShown) documentMethods.push(method);
+        }
+    }
+    for (const [provider, methods] of belowMinimum) {
+        const minimum = gatewayMinimumAmountMinor[provider as GatewayConnection['provider']] ?? 0;
+        const cheap = prices.filter(
+            (price) => price.amountMinor > 0 && price.amountMinor < minimum,
+        );
+        notices.push(
+            `${gatewayDisplayName[provider as GatewayConnection['provider']]} (${[...new Set(methods)].map((method) => methodLabel[method]).join(', ')}) só aceita cobranças a partir de ${brl(minimum)}: ${cheap.map((price) => `${price.productName} · ${price.priceName} (${brl(price.amountMinor)})`).join(', ')} será recusado.`,
+        );
+    }
+    if (documentMethods.length)
+        notices.push(
+            `O Asaas exige CPF/CNPJ do comprador: quem pagar com ${[...new Set(documentMethods)].map((method) => methodLabel[method]).join(', ')} verá o campo de CPF/CNPJ, mesmo desligado em "Dados pessoais".`,
+        );
+    return notices;
+}
+
+function brl(amountMinor: number) {
+    return (amountMinor / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }

@@ -46,6 +46,8 @@ interface PaymentGatewaySettingsProps {
     presentComponents: readonly RequiredCheckoutComponent[];
     connections: readonly GatewayConnection[];
     publicationError?: string | null;
+    /** Avisos que não impedem publicar (valor mínimo do gateway, CPF exigido...). */
+    gatewayNotices?: readonly string[];
     /** Erros do fluxo de pagamento próprio do checkout (impedem a publicação). */
     paymentFlowErrors?: number;
     onEnvironmentChange(environment: CheckoutEnvironment): void;
@@ -61,6 +63,7 @@ export function PaymentGatewaySettings({
     presentComponents,
     connections,
     publicationError,
+    gatewayNotices = [],
     paymentFlowErrors = 0,
     onEnvironmentChange,
     onOpenPaymentFlow,
@@ -99,6 +102,25 @@ export function PaymentGatewaySettings({
                                 <p className="mt-1 text-[12px] leading-5 text-muted">
                                     {publicationError}
                                 </p>
+                            </div>
+                        </div>
+                    </section>
+                )}
+                {gatewayNotices.length > 0 && (
+                    <section className="mb-6 rounded-2xl border border-warning/30 bg-warning/5 px-4 py-3">
+                        <div className="flex gap-3">
+                            <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-warning/10 text-warning">
+                                <Icon name="alert" className="size-4" />
+                            </span>
+                            <div>
+                                <h3 className="text-[13px] font-semibold">
+                                    Atenção antes da primeira venda
+                                </h3>
+                                <ul className="mt-1 space-y-1 text-[12px] leading-5 text-muted">
+                                    {gatewayNotices.map((notice) => (
+                                        <li key={notice}>{notice}</li>
+                                    ))}
+                                </ul>
                             </div>
                         </div>
                     </section>

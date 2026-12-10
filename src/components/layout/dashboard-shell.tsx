@@ -241,6 +241,12 @@ const navigationGroups: { label: string; icon: IconName; items: NavigationItem[]
                 feature: 'api',
             },
             {
+                label: 'Agentes e publicações',
+                href: '/agent-connections',
+                icon: 'plug',
+                permission: 'api_keys.manage',
+            },
+            {
                 label: 'Webhooks',
                 href: '/webhooks',
                 icon: 'webhook',
