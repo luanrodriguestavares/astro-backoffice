@@ -148,6 +148,7 @@ interface Contact {
     notes: string | null;
     nextTouchAt: string | null;
     lastTouchAt: string | null;
+    createdAt: string;
     updatedAt: string;
 }
 
@@ -224,6 +225,12 @@ export function ProspectingManager() {
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [messaging, setMessaging] = useState<Contact | null>(null);
     const [templatesOpen, setTemplatesOpen] = useState(false);
+    const [importOpen, setImportOpen] = useState(false);
+    const [createdFrom, setCreatedFrom] = useState('');
+    const [createdTo, setCreatedTo] = useState('');
+    const [touchFrom, setTouchFrom] = useState('');
+    const [touchTo, setTouchTo] = useState('');
+    const [touchDateField, setTouchDateField] = useState<'last' | 'next'>('last');
 
     const load = useCallback(async (): Promise<Overview | null> => {
         const response = await fetch('/api/platform-admin/prospecting/overview');
@@ -336,14 +343,25 @@ export function ProspectingManager() {
                 return false;
             if (filter === 'warm_gone' && contact.conversationStatus !== 'interesse_sumiu')
                 return false;
+            if (!dateInRange(contact.createdAt, createdFrom, createdTo)) return false;
+            const touchDate = touchDateField === 'last' ? contact.lastTouchAt : contact.nextTouchAt;
+            if (!dateInRange(touchDate, touchFrom, touchTo)) return false;
             if (needle === '') return true;
             return normalize(
-                [contact.name, contact.handle, contact.productNote, contact.notes]
+                [
+                    contact.name,
+                    contact.handle,
+                    contact.productNote,
+                    contact.notes,
+                    contact.stageLabel,
+                    contact.conversationStatusLabel,
+                    channelLabel(contact.channel),
+                ]
                     .filter(Boolean)
                     .join(' '),
             ).includes(needle);
         });
-    }, [data, dueIds, filter, query]);
+    }, [createdFrom, createdTo, data, dueIds, filter, query, touchDateField, touchFrom, touchTo]);
     const pageCount = Math.max(1, Math.ceil(visible.length / pageSize));
     // Seleção vale só para contatos que ainda existem na lista filtrada.
     const selectedIds = visible.filter((contact) => selected.has(contact.id)).map((c) => c.id);
@@ -491,7 +509,7 @@ export function ProspectingManager() {
                                 setQuery(event.target.value);
                                 setPage(1);
                             }}
-                            placeholder="Buscar contato..."
+                            placeholder="Buscar nome, descrição, status..."
                             className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted"
                         />
                         {query && (
@@ -554,7 +572,16 @@ export function ProspectingManager() {
                         />
                     </div>
                 </div>
-                <div className="flex shrink-0 gap-2">
+                <div className="flex shrink-0 flex-wrap gap-2">
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => setImportOpen(true)}
+                        className="!h-10 px-4"
+                    >
+                        <Icon name="file" className="size-3.5" />
+                        Importar JSON
+                    </Button>
                     <Button
                         type="button"
                         variant="secondary"
@@ -584,6 +611,75 @@ export function ProspectingManager() {
                         Novo contato
                     </Button>
                 </div>
+            </section>
+
+            <section className="glass-panel mb-4 grid gap-3 rounded-[22px] p-3 sm:grid-cols-2 xl:grid-cols-[auto_1fr_1fr_auto_1fr_1fr_auto] xl:items-end">
+                <div className="px-1 pb-1">
+                    <p className="text-[12px] font-semibold">Cadastro</p>
+                    <p className="mt-1 text-[11px] text-muted">Filtrar quando entrou</p>
+                </div>
+                <DateFilter
+                    label="De"
+                    value={createdFrom}
+                    onChange={(value) => {
+                        setCreatedFrom(value);
+                        setPage(1);
+                    }}
+                />
+                <DateFilter
+                    label="Até"
+                    value={createdTo}
+                    onChange={(value) => {
+                        setCreatedTo(value);
+                        setPage(1);
+                    }}
+                />
+                <div className="min-w-44">
+                    <p className="mb-2 text-[11px] font-semibold text-muted">Data de toque</p>
+                    <CustomSelect
+                        name="touch-date-field"
+                        value={touchDateField}
+                        options={[
+                            { value: 'last', label: 'Último toque' },
+                            { value: 'next', label: 'Próximo toque' },
+                        ]}
+                        onValueChange={(value) => {
+                            setTouchDateField(value as 'last' | 'next');
+                            setPage(1);
+                        }}
+                    />
+                </div>
+                <DateFilter
+                    label="De"
+                    value={touchFrom}
+                    onChange={(value) => {
+                        setTouchFrom(value);
+                        setPage(1);
+                    }}
+                />
+                <DateFilter
+                    label="Até"
+                    value={touchTo}
+                    onChange={(value) => {
+                        setTouchTo(value);
+                        setPage(1);
+                    }}
+                />
+                <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={!createdFrom && !createdTo && !touchFrom && !touchTo}
+                    onClick={() => {
+                        setCreatedFrom('');
+                        setCreatedTo('');
+                        setTouchFrom('');
+                        setTouchTo('');
+                        setPage(1);
+                    }}
+                    className="!h-11 px-3 text-[12px]"
+                >
+                    Limpar datas
+                </Button>
             </section>
 
             {data.contacts.length === 0 ? (
@@ -1004,6 +1100,51 @@ export function ProspectingManager() {
                     }}
                 />
             )}
+
+            {importOpen && (
+                <ImportContactsModal
+                    existing={data.contacts}
+                    pending={pending}
+                    onClose={() => !pending && setImportOpen(false)}
+                    onImport={async (contacts) => {
+                        setPending(true);
+                        let created = 0;
+                        let failed = 0;
+                        try {
+                            for (let index = 0; index < contacts.length; index += 10) {
+                                const group = contacts.slice(index, index + 10);
+                                const results = await Promise.all(
+                                    group.map((contact) =>
+                                        fetch('/api/platform-admin/prospecting/contacts', {
+                                            method: 'POST',
+                                            headers: { 'Content-Type': 'application/json' },
+                                            body: JSON.stringify(contact),
+                                        }).then(
+                                            (response) => response.ok,
+                                            () => false,
+                                        ),
+                                    ),
+                                );
+                                created += results.filter(Boolean).length;
+                                failed += results.filter((ok) => !ok).length;
+                            }
+                            const overview = await load();
+                            if (overview !== null) setData(overview);
+                            router.refresh();
+                            showToast({
+                                tone: failed === 0 ? 'success' : 'error',
+                                description:
+                                    failed === 0
+                                        ? `${created} ${created === 1 ? 'contato importado' : 'contatos importados'}.`
+                                        : `${created} importados; ${failed} não puderam ser criados.`,
+                            });
+                            if (created > 0) setImportOpen(false);
+                        } finally {
+                            setPending(false);
+                        }
+                    }}
+                />
+            )}
         </>
     );
 }
@@ -1277,6 +1418,140 @@ function ContactModal({
                 </ModalFooter>
             </form>
         </Modal>
+    );
+}
+
+interface ImportedContact {
+    name: string;
+    handle?: string;
+    channel: string;
+    stage: Stage;
+    conversationStatus: ConversationStatus;
+    productNote?: string;
+    notes?: string;
+    nextTouchAt?: string | null;
+}
+
+interface ImportPreview {
+    contacts: ImportedContact[];
+    duplicateCount: number;
+    invalidCount: number;
+}
+
+function ImportContactsModal({
+    existing,
+    pending,
+    onClose,
+    onImport,
+}: {
+    existing: Contact[];
+    pending: boolean;
+    onClose(): void;
+    onImport(contacts: ImportedContact[]): Promise<void>;
+}) {
+    const [preview, setPreview] = useState<ImportPreview | null>(null);
+    const [fileName, setFileName] = useState('');
+    const [error, setError] = useState('');
+
+    return (
+        <Modal open onClose={onClose} labelledBy="import-contacts-title" maxWidth="max-w-xl">
+            <ModalHeader
+                eyebrow="Prospecção"
+                title="Importar contatos via JSON"
+                description="Aceita um array de contatos ou o arquivo gerado por “Exportar JSON”."
+                titleId="import-contacts-title"
+                onClose={onClose}
+            />
+            <ModalBody className="space-y-4">
+                <label className="block rounded-2xl border border-dashed border-border bg-surface-muted/45 p-5 text-center transition hover:border-brand/45">
+                    <Icon name="file" className="mx-auto size-5 text-brand" />
+                    <span className="mt-2 block text-[13px] font-semibold">
+                        {fileName || 'Escolher arquivo JSON'}
+                    </span>
+                    <span className="mt-1 block text-[11px] text-muted">
+                        Até 500 contatos por arquivo. Duplicados por nome e endereço são ignorados.
+                    </span>
+                    <input
+                        type="file"
+                        accept="application/json,.json"
+                        className="sr-only"
+                        onChange={(event) => {
+                            const file = event.target.files?.[0];
+                            if (!file) return;
+                            setFileName(file.name);
+                            setPreview(null);
+                            setError('');
+                            void file
+                                .text()
+                                .then((contents) => {
+                                    const payload: unknown = JSON.parse(contents);
+                                    setPreview(parseImportedContacts(payload, existing));
+                                })
+                                .catch(() =>
+                                    setError(
+                                        'O arquivo não é um JSON válido ou não contém contatos reconhecidos.',
+                                    ),
+                                );
+                        }}
+                    />
+                </label>
+                {error && (
+                    <p className="rounded-xl border border-danger/20 bg-danger/5 px-3.5 py-3 text-[12px] text-danger">
+                        {error}
+                    </p>
+                )}
+                {preview && (
+                    <div className="grid grid-cols-3 gap-2">
+                        <ImportStat
+                            label="Prontos"
+                            value={preview.contacts.length}
+                            tone="success"
+                        />
+                        <ImportStat label="Duplicados" value={preview.duplicateCount} />
+                        <ImportStat label="Inválidos" value={preview.invalidCount} tone="danger" />
+                    </div>
+                )}
+                <p className="text-[11px] leading-5 text-muted">
+                    Campos reconhecidos: nome, endereço/@, canal, etapa, situação, produto,
+                    anotações e próximo toque. A data de cadastro será o momento da importação.
+                </p>
+            </ModalBody>
+            <ModalFooter>
+                <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>
+                    Cancelar
+                </Button>
+                <Button
+                    type="button"
+                    variant="primary"
+                    disabled={pending || !preview || preview.contacts.length === 0}
+                    onClick={() => preview && void onImport(preview.contacts)}
+                >
+                    {pending ? 'Importando...' : `Importar ${preview?.contacts.length ?? 0}`}
+                </Button>
+            </ModalFooter>
+        </Modal>
+    );
+}
+
+function ImportStat({
+    label,
+    value,
+    tone = 'neutral',
+}: {
+    label: string;
+    value: number;
+    tone?: 'neutral' | 'success' | 'danger';
+}) {
+    const colors = {
+        neutral: 'bg-surface-muted text-foreground',
+        success: 'bg-success/10 text-success',
+        danger: 'bg-danger/10 text-danger',
+    };
+    return (
+        <div className={`rounded-xl px-3 py-3 text-center ${colors[tone]}`}>
+            <strong className="block text-lg">{value}</strong>
+            <span className="text-[11px] font-semibold">{label}</span>
+        </div>
     );
 }
 
@@ -1629,6 +1904,28 @@ function ActionButton({
     );
 }
 
+function DateFilter({
+    label,
+    value,
+    onChange,
+}: {
+    label: string;
+    value: string;
+    onChange(value: string): void;
+}) {
+    return (
+        <label className="block text-[11px] font-semibold text-muted">
+            {label}
+            <input
+                type="date"
+                value={value}
+                onChange={(event) => onChange(event.target.value)}
+                className={`mt-2 ${inputClass}`}
+            />
+        </label>
+    );
+}
+
 function ProspectingSkeleton() {
     return (
         <div className="page-skeleton" role="status" aria-label="Carregando">
@@ -1681,6 +1978,105 @@ function shortDate(value: string | null) {
     return new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' }).format(
         new Date(value),
     );
+}
+
+function dateInRange(value: string | null, from: string, to: string) {
+    if (!from && !to) return true;
+    if (value === null) return false;
+    const day = value.slice(0, 10);
+    if (from && day < from) return false;
+    if (to && day > to) return false;
+    return true;
+}
+
+function parseImportedContacts(payload: unknown, existing: Contact[]): ImportPreview {
+    const records = Array.isArray(payload)
+        ? payload
+        : isRecord(payload) && Array.isArray(payload.contacts)
+          ? payload.contacts
+          : null;
+    if (records === null || records.length === 0 || records.length > 500)
+        throw new Error('Invalid contact collection.');
+
+    const known = new Set(existing.map((contact) => importKey(contact.name, contact.handle)));
+    const contacts: ImportedContact[] = [];
+    let duplicateCount = 0;
+    let invalidCount = 0;
+    const allowedStages = new Set<Stage>(STAGES.map((item) => item.value));
+    const allowedChannels = new Set<string>(CHANNELS.map((item) => item.value));
+    const allowedStatuses = new Set<ConversationStatus>(
+        CONVERSATION_STATUSES.map((item) => item.value),
+    );
+
+    for (const record of records) {
+        if (!isRecord(record)) {
+            invalidCount += 1;
+            continue;
+        }
+        const name = importedText(record.name, 160);
+        if (!name) {
+            invalidCount += 1;
+            continue;
+        }
+        const handle = importedText(record.handle, 300);
+        const key = importKey(name, handle);
+        if (known.has(key)) {
+            duplicateCount += 1;
+            continue;
+        }
+        known.add(key);
+
+        const channel =
+            typeof record.channel === 'string' && allowedChannels.has(record.channel)
+                ? record.channel
+                : 'other';
+        const stage =
+            typeof record.stage === 'string' && allowedStages.has(record.stage as Stage)
+                ? (record.stage as Stage)
+                : 'novo';
+        const conversationStatus =
+            typeof record.conversationStatus === 'string' &&
+            allowedStatuses.has(record.conversationStatus as ConversationStatus)
+                ? (record.conversationStatus as ConversationStatus)
+                : 'a_contatar';
+        const productNote = importedText(record.productNote, 300);
+        const notes = importedText(record.notes, 20_000);
+        const nextTouchAt = importedDate(record.nextTouchAt);
+        contacts.push({
+            name,
+            ...(handle ? { handle } : {}),
+            channel,
+            stage,
+            conversationStatus,
+            ...(productNote ? { productNote } : {}),
+            ...(notes ? { notes } : {}),
+            ...(nextTouchAt === undefined ? {} : { nextTouchAt }),
+        });
+    }
+
+    if (contacts.length === 0 && duplicateCount === 0) throw new Error('No valid contacts found.');
+    return { contacts, duplicateCount, invalidCount };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null;
+}
+
+function importedText(value: unknown, maxLength: number) {
+    if (typeof value !== 'string') return undefined;
+    const text = value.trim().slice(0, maxLength);
+    return text || undefined;
+}
+
+function importedDate(value: unknown): string | null | undefined {
+    if (value === null || value === '') return null;
+    if (typeof value !== 'string') return undefined;
+    const time = Date.parse(value);
+    return Number.isNaN(time) ? undefined : new Date(time).toISOString();
+}
+
+function importKey(name: string, handle: string | null | undefined) {
+    return `${normalize(name)}|${normalize(handle ?? '')}`;
 }
 
 function dateAfterDays(days: number) {
