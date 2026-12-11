@@ -11,6 +11,36 @@ import { Modal, ModalBody, ModalFooter, ModalHeader } from '@/components/ui/moda
 import { showToast } from '@/components/ui/toast';
 
 type Stage = 'novo' | 'conversando' | 'demo' | 'integrando' | 'cliente' | 'perdido';
+type ConversationStatus =
+    'a_contatar' | 'aguardando_resposta' | 'preciso_responder' | 'ignorado' | 'sem_pendencia';
+
+const CONVERSATION_STATUSES: {
+    value: ConversationStatus;
+    label: string;
+    help: string;
+}[] = [
+    {
+        value: 'a_contatar',
+        label: 'Ainda não falei',
+        help: 'Você ainda precisa iniciar a conversa.',
+    },
+    {
+        value: 'aguardando_resposta',
+        label: 'Aguardando resposta',
+        help: 'Você mandou mensagem e agora a resposta é da outra pessoa.',
+    },
+    {
+        value: 'preciso_responder',
+        label: 'Preciso responder',
+        help: 'A pessoa respondeu e a próxima ação é sua.',
+    },
+    {
+        value: 'ignorado',
+        label: 'Fui ignorado',
+        help: 'A mensagem ficou sem resposta; agende um follow-up ou encerre.',
+    },
+    { value: 'sem_pendencia', label: 'Sem pendência', help: 'Nada precisa ser feito agora.' },
+];
 
 const STAGES: {
     value: Stage;
@@ -96,6 +126,8 @@ interface Contact {
     channel: string;
     stage: Stage;
     stageLabel: string;
+    conversationStatus: ConversationStatus;
+    conversationStatusLabel: string;
     productNote: string | null;
     notes: string | null;
     nextTouchAt: string | null;
@@ -118,7 +150,14 @@ interface Overview {
     dueToday: Contact[];
     contacts: Contact[];
     templates: Template[];
-    metrics: { total: number; byStage: Record<Stage, number>; dueTodayCount: number };
+    metrics: {
+        total: number;
+        byStage: Record<Stage, number>;
+        dueTodayCount: number;
+        waitingReplyCount: number;
+        needsReplyCount: number;
+        ignoredCount: number;
+    };
 }
 
 function fill(template: string, contact: Contact | null): string {
@@ -128,13 +167,14 @@ function fill(template: string, contact: Contact | null): string {
         .replaceAll('{{produto}}', contact?.productNote ?? 'seu produto');
 }
 
-type Filter = 'all' | 'due' | 'open' | 'cliente' | 'perdido';
+type Filter = 'all' | 'due' | 'waiting' | 'needs_reply' | 'ignored' | 'open';
 
 interface ContactDraft {
     name: string;
     handle: string;
     channel: string;
     stage: Stage;
+    conversationStatus: ConversationStatus;
     productNote: string;
     nextTouchAt: string;
     notes: string;
@@ -145,6 +185,7 @@ const emptyDraft: ContactDraft = {
     handle: '',
     channel: 'linkedin',
     stage: 'novo',
+    conversationStatus: 'a_contatar',
     productNote: '',
     nextTouchAt: '',
     notes: '',
@@ -267,8 +308,11 @@ export function ProspectingManager() {
         return (data?.contacts ?? []).filter((contact) => {
             if (filter === 'due' && !dueIds.has(contact.id)) return false;
             if (filter === 'open' && ['cliente', 'perdido'].includes(contact.stage)) return false;
-            if ((filter === 'cliente' || filter === 'perdido') && contact.stage !== filter)
+            if (filter === 'waiting' && contact.conversationStatus !== 'aguardando_resposta')
                 return false;
+            if (filter === 'needs_reply' && contact.conversationStatus !== 'preciso_responder')
+                return false;
+            if (filter === 'ignored' && contact.conversationStatus !== 'ignorado') return false;
             if (needle === '') return true;
             return normalize(
                 [contact.name, contact.handle, contact.productNote, contact.notes]
@@ -325,10 +369,13 @@ export function ProspectingManager() {
             });
     }
 
-    async function registerTouch(contact: Contact) {
+    async function registerTouch(contact: Contact, nextTouchDate?: string) {
+        const defaultReminder = dateAfterDays(3);
         const ok = await mutate(`/contacts/${contact.id}`, 'PATCH', {
             touchNow: true,
             stage: contact.stage === 'novo' ? 'conversando' : contact.stage,
+            conversationStatus: 'aguardando_resposta',
+            nextTouchAt: new Date(`${nextTouchDate ?? defaultReminder}T12:00:00Z`).toISOString(),
         });
         if (ok)
             showToast({
@@ -377,23 +424,23 @@ export function ProspectingManager() {
                     tone="warning"
                 />
                 <AdminMetric
-                    label="Conversando"
-                    value={data.metrics.byStage.conversando + data.metrics.byStage.demo}
-                    detail="Inclui quem viu a demonstração"
+                    label="Aguardando resposta"
+                    value={data.metrics.waitingReplyCount}
+                    detail="Mensagem enviada; a vez é deles"
                     icon="message"
                 />
                 <AdminMetric
-                    label="Integrando"
-                    value={data.metrics.byStage.integrando}
-                    detail="Aceitaram a oferta"
-                    icon="bolt"
+                    label="Preciso responder"
+                    value={data.metrics.needsReplyCount}
+                    detail="Conversas que dependem de você"
+                    icon="bell"
+                    tone="warning"
                 />
                 <AdminMetric
-                    label="Clientes"
-                    value={data.metrics.byStage.cliente}
-                    detail="Primeira venda pelo Astro"
-                    icon="check"
-                    tone="success"
+                    label="Fui ignorado"
+                    value={data.metrics.ignoredCount}
+                    detail="Sem resposta após a mensagem"
+                    icon="alert"
                 />
             </div>
 
@@ -429,9 +476,10 @@ export function ProspectingManager() {
                             [
                                 ['all', 'Todos'],
                                 ['due', `Falar hoje (${data.metrics.dueTodayCount})`],
+                                ['needs_reply', `Responder (${data.metrics.needsReplyCount})`],
+                                ['waiting', `Aguardando (${data.metrics.waitingReplyCount})`],
+                                ['ignored', `Ignorados (${data.metrics.ignoredCount})`],
                                 ['open', 'Em andamento'],
-                                ['cliente', 'Clientes'],
-                                ['perdido', 'Não rolou'],
                             ] as const
                         ).map(([value, label]) => (
                             <Button
@@ -535,6 +583,12 @@ export function ProspectingManager() {
                                     `Canal ${channelLabel(channel)} aplicado`,
                                 )
                             }
+                            onConversationStatus={(conversationStatus) =>
+                                void bulkUpdate(
+                                    { conversationStatus },
+                                    `Situação “${CONVERSATION_STATUSES.find((item) => item.value === conversationStatus)?.label}” aplicada`,
+                                )
+                            }
                             onNextTouch={(date) =>
                                 void bulkUpdate(
                                     {
@@ -545,7 +599,18 @@ export function ProspectingManager() {
                                     date ? 'Próximo toque definido' : 'Próximo toque removido',
                                 )
                             }
-                            onTouch={() => void bulkUpdate({ touchNow: true }, 'Toque registrado')}
+                            onTouch={() =>
+                                void bulkUpdate(
+                                    {
+                                        touchNow: true,
+                                        conversationStatus: 'aguardando_resposta',
+                                        nextTouchAt: new Date(
+                                            `${dateAfterDays(3)}T12:00:00Z`,
+                                        ).toISOString(),
+                                    },
+                                    'Envio registrado; lembrete definido para 3 dias',
+                                )
+                            }
                             onRemove={() =>
                                 setRemoving(visible.filter((contact) => selected.has(contact.id)))
                             }
@@ -605,7 +670,9 @@ export function ProspectingManager() {
                                         <th className="px-4 py-3.5 font-semibold">Contato</th>
                                         <th className="px-5 py-3.5 font-semibold">Canal</th>
                                         <th className="px-5 py-3.5 font-semibold">Etapa</th>
-                                        <th className="px-5 py-3.5 font-semibold">Produto</th>
+                                        <th className="px-5 py-3.5 font-semibold">
+                                            Quem age agora
+                                        </th>
                                         <th className="px-5 py-3.5 font-semibold">Próximo toque</th>
                                         <th className="px-5 py-3.5 font-semibold">Último toque</th>
                                         <th className="px-6 py-3.5 text-right font-semibold">
@@ -654,8 +721,20 @@ export function ProspectingManager() {
                                                 <td className="px-5 py-4">
                                                     <StageBadge stage={contact.stage} />
                                                 </td>
-                                                <td className="max-w-[200px] truncate px-5 py-4 text-muted">
-                                                    {contact.productNote ?? '—'}
+                                                <td className="w-[210px] px-5 py-4">
+                                                    <CustomSelect
+                                                        name={`conversation-status-${contact.id}`}
+                                                        value={contact.conversationStatus}
+                                                        disabled={pending}
+                                                        options={CONVERSATION_STATUSES}
+                                                        onValueChange={(conversationStatus) =>
+                                                            void mutate(
+                                                                `/contacts/${contact.id}`,
+                                                                'PATCH',
+                                                                { conversationStatus },
+                                                            )
+                                                        }
+                                                    />
                                                 </td>
                                                 <td className="px-5 py-4 text-[12px]">
                                                     {due ? (
@@ -745,6 +824,7 @@ export function ProspectingManager() {
                             name: draft.name,
                             channel: draft.channel,
                             stage: draft.stage,
+                            conversationStatus: draft.conversationStatus,
                             nextTouchAt: draft.nextTouchAt
                                 ? new Date(`${draft.nextTouchAt}T12:00:00Z`).toISOString()
                                 : null,
@@ -850,8 +930,8 @@ export function ProspectingManager() {
                     templates={data.templates}
                     pending={pending}
                     onClose={() => setMessaging(null)}
-                    onTouched={async () => {
-                        if (await registerTouch(messaging)) setMessaging(null);
+                    onTouched={async (nextTouchDate) => {
+                        if (await registerTouch(messaging, nextTouchDate)) setMessaging(null);
                     }}
                 />
             )}
@@ -891,6 +971,7 @@ function BulkBar({
     pending,
     onStage,
     onChannel,
+    onConversationStatus,
     onNextTouch,
     onTouch,
     onRemove,
@@ -900,6 +981,7 @@ function BulkBar({
     pending: boolean;
     onStage(stage: string): void;
     onChannel(channel: string): void;
+    onConversationStatus(status: string): void;
     onNextTouch(date: string): void;
     onTouch(): void;
     onRemove(): void;
@@ -938,6 +1020,16 @@ function BulkBar({
                     disabled={pending}
                     options={CHANNELS}
                     onValueChange={onChannel}
+                />
+            </div>
+            <div className="w-52">
+                <CustomSelect
+                    name="bulk-conversation-status"
+                    value=""
+                    placeholder="Quem age agora"
+                    disabled={pending}
+                    options={CONVERSATION_STATUSES}
+                    onValueChange={onConversationStatus}
                 />
             </div>
             <div className="flex items-center gap-1.5">
@@ -1001,6 +1093,7 @@ function ContactModal({
                   handle: contact.handle ?? '',
                   channel: contact.channel,
                   stage: contact.stage,
+                  conversationStatus: contact.conversationStatus,
                   productNote: contact.productNote ?? '',
                   nextTouchAt: contact.nextTouchAt?.slice(0, 10) ?? '',
                   notes: contact.notes ?? '',
@@ -1019,7 +1112,7 @@ function ContactModal({
                 <ModalHeader
                     eyebrow="Prospecção"
                     title={contact === null ? 'Novo contato' : 'Editar contato'}
-                    description="Quem é, onde encontrar e em que etapa da conversa está."
+                    description="Registre a etapa, quem precisa agir e quando retomar a conversa."
                     titleId="contact-modal-title"
                     onClose={onClose}
                 />
@@ -1073,6 +1166,29 @@ function ContactModal({
                             </div>
                             <p className="mt-1.5 text-[11px] font-normal text-muted">
                                 {STAGES.find((stage) => stage.value === draft.stage)?.help}
+                            </p>
+                        </div>
+                        <div className="text-[13px] font-semibold sm:col-span-2">
+                            Quem precisa agir agora
+                            <div className="mt-2">
+                                <CustomSelect
+                                    name="contact-conversation-status"
+                                    value={draft.conversationStatus}
+                                    options={CONVERSATION_STATUSES}
+                                    onValueChange={(conversationStatus) =>
+                                        set({
+                                            conversationStatus:
+                                                conversationStatus as ConversationStatus,
+                                        })
+                                    }
+                                />
+                            </div>
+                            <p className="mt-1.5 text-[11px] font-normal text-muted">
+                                {
+                                    CONVERSATION_STATUSES.find(
+                                        (status) => status.value === draft.conversationStatus,
+                                    )?.help
+                                }
                             </p>
                         </div>
                         <label className="block text-[13px] font-semibold">
@@ -1133,12 +1249,13 @@ function MessageModal({
     templates: Template[];
     pending: boolean;
     onClose(): void;
-    onTouched(): Promise<void>;
+    onTouched(nextTouchDate: string): Promise<void>;
 }) {
     const [templateId, setTemplateId] = useState(templates[0]?.id ?? '');
     const template = templates.find((item) => item.id === templateId);
     const [text, setText] = useState(template ? fill(template.body, contact) : '');
     const [copied, setCopied] = useState(false);
+    const [nextTouchDate, setNextTouchDate] = useState(dateAfterDays(3));
     return (
         <Modal open onClose={onClose} labelledBy="message-modal-title">
             <ModalHeader
@@ -1177,6 +1294,19 @@ function MessageModal({
                         setCopied(false);
                     }}
                 />
+                <label className="block text-[13px] font-semibold">
+                    Se não responder, me lembrar em
+                    <input
+                        type="date"
+                        min={dateAfterDays(0)}
+                        className={`mt-2 ${inputClass}`}
+                        value={nextTouchDate}
+                        onChange={(event) => setNextTouchDate(event.target.value)}
+                    />
+                    <span className="mt-1.5 block text-[11px] font-normal text-muted">
+                        Ao registrar o envio, o contato fica como “Aguardando resposta”.
+                    </span>
+                </label>
             </ModalBody>
             <ModalFooter>
                 <Button
@@ -1200,8 +1330,8 @@ function MessageModal({
                 <Button
                     type="button"
                     variant="primary"
-                    disabled={pending}
-                    onClick={() => void onTouched()}
+                    disabled={pending || nextTouchDate === ''}
+                    onClick={() => void onTouched(nextTouchDate)}
                 >
                     <Icon name="check" className="size-3.5" />
                     Enviei, registrar toque
@@ -1509,6 +1639,12 @@ function shortDate(value: string | null) {
     return new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' }).format(
         new Date(value),
     );
+}
+
+function dateAfterDays(days: number) {
+    const date = new Date();
+    date.setDate(date.getDate() + days);
+    return date.toISOString().slice(0, 10);
 }
 
 function normalize(value: string) {
