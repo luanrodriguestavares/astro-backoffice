@@ -12,7 +12,13 @@ import { showToast } from '@/components/ui/toast';
 
 type Stage = 'novo' | 'conversando' | 'demo' | 'integrando' | 'cliente' | 'perdido';
 type ConversationStatus =
-    'a_contatar' | 'aguardando_resposta' | 'preciso_responder' | 'ignorado' | 'sem_pendencia';
+    | 'a_contatar'
+    | 'aguardando_resposta'
+    | 'preciso_responder'
+    | 'ignorado'
+    | 'quer_testar'
+    | 'interesse_sumiu'
+    | 'sem_pendencia';
 
 const CONVERSATION_STATUSES: {
     value: ConversationStatus;
@@ -37,7 +43,17 @@ const CONVERSATION_STATUSES: {
     {
         value: 'ignorado',
         label: 'Fui ignorado',
-        help: 'A mensagem ficou sem resposta; agende um follow-up ou encerre.',
+        help: 'Uma abordagem fria ficou sem resposta.',
+    },
+    {
+        value: 'quer_testar',
+        label: 'Quer testar',
+        help: 'Demonstrou intenção de experimentar o Astro; combine o próximo passo.',
+    },
+    {
+        value: 'interesse_sumiu',
+        label: 'Demonstrou interesse e sumiu',
+        help: 'Houve interesse real, mas a pessoa parou de responder.',
     },
     { value: 'sem_pendencia', label: 'Sem pendência', help: 'Nada precisa ser feito agora.' },
 ];
@@ -157,6 +173,8 @@ interface Overview {
         waitingReplyCount: number;
         needsReplyCount: number;
         ignoredCount: number;
+        wantsToTestCount: number;
+        warmLeadGoneCount: number;
     };
 }
 
@@ -167,7 +185,8 @@ function fill(template: string, contact: Contact | null): string {
         .replaceAll('{{produto}}', contact?.productNote ?? 'seu produto');
 }
 
-type Filter = 'all' | 'due' | 'waiting' | 'needs_reply' | 'ignored' | 'open';
+type Filter =
+    'all' | 'due' | 'waiting' | 'needs_reply' | 'ignored' | 'wants_test' | 'warm_gone' | 'open';
 
 interface ContactDraft {
     name: string;
@@ -313,6 +332,10 @@ export function ProspectingManager() {
             if (filter === 'needs_reply' && contact.conversationStatus !== 'preciso_responder')
                 return false;
             if (filter === 'ignored' && contact.conversationStatus !== 'ignorado') return false;
+            if (filter === 'wants_test' && contact.conversationStatus !== 'quer_testar')
+                return false;
+            if (filter === 'warm_gone' && contact.conversationStatus !== 'interesse_sumiu')
+                return false;
             if (needle === '') return true;
             return normalize(
                 [contact.name, contact.handle, contact.productNote, contact.notes]
@@ -415,13 +438,20 @@ export function ProspectingManager() {
 
     return (
         <>
-            <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
+            <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-3 2xl:grid-cols-6">
                 <AdminMetric
                     label="Falar hoje"
                     value={data.metrics.dueTodayCount}
                     detail="Contatos com toque previsto até hoje"
                     icon="clock"
                     tone="warning"
+                />
+                <AdminMetric
+                    label="Quer testar"
+                    value={data.metrics.wantsToTestCount}
+                    detail="Leads prontos para experimentar"
+                    icon="play"
+                    tone="success"
                 />
                 <AdminMetric
                     label="Aguardando resposta"
@@ -434,6 +464,13 @@ export function ProspectingManager() {
                     value={data.metrics.needsReplyCount}
                     detail="Conversas que dependem de você"
                     icon="bell"
+                    tone="warning"
+                />
+                <AdminMetric
+                    label="Interesse e sumiu"
+                    value={data.metrics.warmLeadGoneCount}
+                    detail="Leads quentes que pararam de responder"
+                    icon="alert"
                     tone="warning"
                 />
                 <AdminMetric
@@ -477,7 +514,12 @@ export function ProspectingManager() {
                                 ['all', 'Todos'],
                                 ['due', `Falar hoje (${data.metrics.dueTodayCount})`],
                                 ['needs_reply', `Responder (${data.metrics.needsReplyCount})`],
+                                ['wants_test', `Quer testar (${data.metrics.wantsToTestCount})`],
                                 ['waiting', `Aguardando (${data.metrics.waitingReplyCount})`],
+                                [
+                                    'warm_gone',
+                                    `Interesse e sumiu (${data.metrics.warmLeadGoneCount})`,
+                                ],
                                 ['ignored', `Ignorados (${data.metrics.ignoredCount})`],
                                 ['open', 'Em andamento'],
                             ] as const
